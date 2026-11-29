@@ -38,6 +38,31 @@ first that has them ([BACKLOG.md](BACKLOG.md)).
 - [ ] Left for later: a connection that is kept, TLS and names for the
   client; the server measured under many connections.
 
+A proof of concept of 2026-11-29 was a service that answers a search
+for nearest neighbours over HTTP, two processes behind a balancer that
+passes them its connections, at 1,200 requests a second on one
+processor. It was written with `sys` throughout, 400 lines, since the
+library did not serve it; its sources were not kept. The items below
+and the two marked with that date under Runtime are what it lacked.
+Nothing of them was asked for by the user yet.
+
+- [ ] A connection that is kept in `lib/net/httpd.aiw`: the server
+  writes `Connection: close` and closes after each response, and a
+  client that sends its requests over a few connections, as a
+  balancer and a load test do, cannot be served by it. This was why
+  the proof of concept had a server of its own.
+- [ ] A wait of the poller with a limit, as an option that is off
+  unless asked for: the thread that sleeps in `epoll_wait` with no
+  limit lets its processor go idle, and the first request after that
+  pays for waking it. With a wait of 60 microseconds (`epoll_pwait2`)
+  the 99th percentile of a response went from 0.395 ms to 0.310 ms,
+  for 1.8 percent of a processor while nothing arrives. Measured on
+  the loop of the proof of concept, not on `asyncpoll`, which is to be
+  measured before anything is changed.
+- [ ] An example of such a server in `examples/` or in ail-bench,
+  which times nothing over a network. The user's to decide: nothing
+  of the proof of concept was to be published.
+
 ## Runtime
 
 [RUNTIME.md](RUNTIME.md) moves what a program asks of its platform behind
@@ -102,3 +127,34 @@ published; the seed 7, which had the runtime in C, is not.
   the only word of a test on an open (a review of `99c2a6a`, user,
   2026-11-28, which asked for them to be looked through apart from
   `tests/win/private.aiw`, where every descriptor is bounded now).
+- [ ] Services the proof of concept of 2026-11-29 asked the kernel
+  for by number, which a program for Windows cannot: a file mapped
+  into memory (`lseek` and `mmap`; aildb maps its snapshots the same
+  way), a socket of the Unix domain that listens and one that
+  connects, a descriptor passed to another process (`sendmsg` and
+  `recvmsg` with `SCM_RIGHTS`), and an option of a socket
+  (`setsockopt`, for `TCP_NODELAY` and `SO_REUSEADDR`). The mapping is
+  the first, since two projects need it.
+- [ ] The names `epoll_create1`, `epoll_ctl`, `epoll_wait`,
+  `epoll_pwait2`, `accept4`, `sendmsg`, `recvmsg` and `setsockopt` in
+  `sysnames`, which a source writes as 291, 233, 232, 441, 288, 46, 47
+  and 54 now (2026-11-29). Each goes into the list of
+  `tests/tables.sh` and the table of `docs/language.md`.
+
+## Statements on several integers
+
+- [ ] A sum of squared differences of integers of 16 bits, as `fdot4`
+  is for binary32, or statements on several integers at an address as
+  `padd` and `pmadd` are for doubles (2026-11-29). The search of the
+  proof of concept compared one coordinate after the other, where the
+  programs it was measured against use AVX2, and its 99th percentile
+  stayed 10 percent above the best of them (0.310 against 0.280 ms).
+  That the difference is the search is a guess: the time of the
+  search alone is to be measured against a C program first.
+
+## Messages of the compiler
+
+- [ ] `duplicate name` for a variable of the top level that has the
+  name of a `data` or a `buf` declared later says the name and the
+  line of the second alone (2026-11-29). The line of the first would
+  say what to rename.
