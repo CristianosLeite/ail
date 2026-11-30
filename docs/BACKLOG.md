@@ -1029,7 +1029,13 @@ program that first needs them).
   after 501, and a platform that makes each wait a whole millisecond
   made the time that many times as long. It now reads the clock,
   gives a wait no more than what is left and returns when the time
-  is reached (`tests/async_poll_timer`, which failed before).
+  is reached (`tests/async_poll_timer`, which failed before). A
+  second review of that day found that `pollns` made a time of more
+  than 2^31-1 milliseconds, 24.9 days, a wait with no limit where it
+  waits milliseconds: Linux before 5.11 now waits it in parts and
+  `rt_poll` of Windows gives a round no more than that
+  (`tests/rt_pollns` asks for 2^62 nanoseconds with an event there;
+  the parts were run once with a limit of 5 milliseconds).
 
 ## Float literals
 

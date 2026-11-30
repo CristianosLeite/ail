@@ -992,7 +992,9 @@ end
 
 # poll with the time in nanoseconds, a negative one for no limit, as
 # epoll_pwait2 of Linux 5.11 takes it; a kernel that has no such call
-# (-38) waits the milliseconds that hold the time
+# (-38) waits the milliseconds that hold the time, and more of them
+# than it takes in one wait (2^31-1, 24 days) in as many waits as hold
+# them, each of which ends the poll if it brought something
 fn rt_pollns rt_ep rt_out rt_max rt_ns
 	local rt_e 768
 	local rt_t 16
@@ -1009,10 +1011,16 @@ fn rt_pollns rt_ep rt_out rt_max rt_ns
 	end
 	sys rt_epollpwait2 rt_ep rt_e rt_max rt_p 0 0 as rt_r
 	if rt_r==-38
-		if rt_ms>0x7fffffff
-			rt_ms=-1
+		label rt_part
+		rt_w=rt_ms
+		if (rt_p!=0)&(rt_ms>0x7fffffff)
+			rt_w=0x7fffffff
 		end
-		sys rt_epollwait rt_ep rt_e rt_max rt_ms as rt_r
+		sys rt_epollwait rt_ep rt_e rt_max rt_w as rt_r
+		if (rt_r==0)&(rt_w!=rt_ms)
+			rt_ms-=rt_w
+			jmp rt_part
+		end
 	end
 	if rt_r>64
 		ret rt_r
