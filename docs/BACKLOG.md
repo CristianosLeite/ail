@@ -932,6 +932,23 @@ program that first needs them).
   literals, the pull requests 32, 33 and 34: `Ailfile` says it and the
   tag `v0.1.2` names the merge of it, so that a package asks for them
   with `ail 0.1.2`.
+- [x] A double written as the shortest decimal that names it, for the
+  writer of JSON (2026-11-29): `numtext` of `lib/std/num.aiw` writes
+  the text into 24 bytes of the caller and returns its length, 0 for
+  an infinity and for no number, which JSON cannot say; a program
+  adds the bytes to its JSON with `byadd`, so `lib/std/json.aiw`
+  needs no other file. The text is what `repr` of Python writes, with
+  a point or with a power of ten. The digits come from whole numbers
+  of the limbs `numdouble` has, by the algorithm of Steele and White
+  as Burger and Dybvig wrote it, with `numsum` and `numless` added;
+  nothing is allocated. Compared with `repr` of Python 3.14 for
+  676,141 doubles (400,000 of random bits, 200,000 that are a whole
+  number of up to 17 digits times or over a power of ten, the 70,000
+  smallest, every power of two with its two neighbours): no
+  difference; the program that printed them is not kept.
+  `tests/lib_num_text`, whose `.out` is what Python writes for the
+  same bits, also reads 2,997 doubles of random bits again with
+  `numdouble`.
 
 ## Float literals
 

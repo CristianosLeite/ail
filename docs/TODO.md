@@ -33,8 +33,6 @@ toolchain, the command, the compiler and the library.
 `lib/net/httpd.aiw` are written, and the version 0.1.1 of AIL is the
 first that has them ([BACKLOG.md](BACKLOG.md)).
 
-- [ ] A double written as the shortest decimal that names it, for the
-  writer of JSON.
 - [ ] Left for later: a connection that is kept, TLS and names for the
   client; the server measured under many connections.
 

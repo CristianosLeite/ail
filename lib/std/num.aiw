@@ -1,4 +1,5 @@
-# lib/std/num.aiw -- numbers read from decimal text.
+# lib/std/num.aiw -- numbers read from decimal text, and a double
+# written as one.
 #
 # numint reads a whole number with an optional "-" before it into 64
 # bits: its value and 1, or 0 and 0 for text that is no such number or
@@ -25,6 +26,9 @@
 # moved until the text is nearest to it. The whole numbers are limbs of
 # 32 bits in 64-bit cells, in the frame of numdouble; nothing is
 # allocated, and no state is kept between calls.
+#
+# numtext writes a double as the shortest decimal text that numdouble
+# reads as the same bits; it is described where it stands.
 #
 # Every variable and parameter of this file has a name that starts with
 # "num"; a program has no var of such a name (see lib/std/io.aiw).
@@ -478,4 +482,275 @@ fn numdouble nump numn
 		numz=numlo
 	end
 	jmp near
+end
+
+# the whole number of numn limbs at numa plus the one of numm limbs at
+# numq: its limbs are at numr, which may be numa, the result how many
+fn numsum numa numn numq numm numr
+	numk=numn
+	if numm>numk
+		numk=numm
+	end
+	numc=0
+	numi=0
+	while numi<numk
+		numv=numc
+		if numi<numn
+			load numa+numi*8 as numw
+			numv+=numw
+		end
+		if numi<numm
+			load numq+numi*8 as numw
+			numv+=numw
+		end
+		store numr+numi*8 numv&0xffffffff
+		numc=numv>>32
+		numi+=1
+	end
+	if numc
+		store numr+numk*8 numc
+		numk+=1
+	end
+	ret numk
+end
+
+# the whole number of numn limbs at numa less the one of numm limbs at
+# numq, which is not above it: its limbs are at numa, the result how many
+fn numless numa numn numq numm
+	numc=0
+	numi=0
+	while numi<numn
+		load numa+numi*8 as numv
+		numw=numc
+		if numi<numm
+			load numq+numi*8 as numx
+			numw+=numx
+		end
+		numc=numv<numw
+		store numa+numi*8 numv-numw&0xffffffff
+		numi+=1
+	end
+	label top
+	if numn
+		load numa+numn*8-8 as numv
+		ifz numv
+			numn-=1
+			jmp top
+		end
+	end
+	ret numn
+end
+
+# The shortest decimal text that numdouble reads as the double numv, and
+# of those of that length the one nearest to it, at nump, which has room
+# for 24 bytes: its length, or 0 for an infinity and for no number,
+# which JSON cannot say. The text is what repr of Python writes: digits
+# with a point among them ("0.1", "3.0", "-0.0", "1234.5"), or with a
+# power of ten where that is below -4 or above 15 ("1e+16", "1.5e-07").
+#
+# How (Steele and White, as Burger and Dybvig wrote it): the double is
+# numr/nums, and half the way to its neighbours above and below is
+# numhi/nums and numlo/nums, all whole numbers, with nums times the
+# power of ten that puts the number below 1. Each digit is how often
+# nums goes into numr, which is then times 10, and the digits end where
+# what is left is within the way to a neighbour, which itself is within
+# when the double is even, since a tie is read as the even one.
+fn numtext numv nump
+	local numr 320
+	local nums 320
+	local numhi 320
+	local numlo 320
+	local numt 320
+	local numdig 24
+	if numv<<1>=0xffe0000000000000
+		ret 0
+	end
+	numo=0
+	if numv>>63
+		storeb nump 45
+		numo=1
+		numv&=0x7fffffffffffffff
+	end
+	ifz numv
+		storeb nump+numo 48
+		storeb nump+numo+1 46
+		storeb nump+numo+2 48
+		ret numo+3
+	end
+	call numparts numv as numf nume
+	# numx: the power of two of the highest bit of the number
+	numx=nume-1023
+	ifz numf>>52
+		numx=0-1075
+		numi=numf
+		while numi
+			numx+=1
+			numi>>=1
+		end
+	end
+	# numk: the power of ten above the number, or one below that; the
+	# logarithm of 2 times 2^32, rounded up to a whole number
+	sar numx*1292913986+0xffffffff 32 as numk
+	numok=(numf&1)==0
+	store numr numf<<1&0xffffffff
+	store numr+8 numf>>31
+	numrn=1
+	if numf>>31
+		numrn=2
+	end
+	store nums 2
+	numsn=1
+	store numhi 1
+	numhn=1
+	store numlo 1
+	numln=1
+	if nume>=1075
+		call numshl numr numrn nume-1075 as numrn
+		call numshl numhi numhn nume-1075 as numhn
+		call numshl numlo numln nume-1075 as numln
+	else
+		call numshl nums numsn 1075-nume as numsn
+	end
+	if (numf==0x10000000000000)&(nume>1)
+		# a power of two: the neighbour below is half as far
+		call numshl numr numrn 1 as numrn
+		call numshl nums numsn 1 as numsn
+		call numshl numhi numhn 1 as numhn
+	end
+	ifsgt numk 0
+		call numfive nums numsn numk as numsn
+		call numshl nums numsn numk as numsn
+	else
+		numj=0-numk
+		call numfive numr numrn numj as numrn
+		call numshl numr numrn numj as numrn
+		call numfive numhi numhn numj as numhn
+		call numshl numhi numhn numj as numhn
+		call numfive numlo numln numj as numln
+		call numshl numlo numln numj as numln
+	end
+	call numsum numr numrn numhi numhn numt as numtn
+	call numcmp numt numtn nums numsn as numc
+	if (numc==1)|((numc==0)&numok)
+		numk+=1
+	else
+		call nummul numr numrn 10 0 as numrn
+		call nummul numhi numhn 10 0 as numhn
+		call nummul numlo numln 10 0 as numln
+	end
+	numnd=0
+	label gen
+	numd=0
+	label sub
+	call numcmp numr numrn nums numsn as numc
+	if numc!=2
+		call numless numr numrn nums numsn as numrn
+		numd+=1
+		jmp sub
+	end
+	# numa: what is left is within the way down; numb: within the way up
+	call numcmp numr numrn numlo numln as numc
+	numa=(numc==2)|((numc==0)&numok)
+	call numsum numr numrn numhi numhn numt as numtn
+	call numcmp numt numtn nums numsn as numc
+	numb=(numc==1)|((numc==0)&numok)
+	ifz numa|numb
+		storeb numdig+numnd numd
+		numnd+=1
+		call nummul numr numrn 10 0 as numrn
+		call nummul numhi numhn 10 0 as numhn
+		call nummul numlo numln 10 0 as numln
+		jmp gen
+	end
+	if numa&numb
+		# both ways: the nearer digit, and of two as near the even one
+		call numsum numr numrn numr numrn numt as numtn
+		call numcmp numt numtn nums numsn as numc
+		numb=(numc==1)|((numc==0)&(numd&1))
+	end
+	numd+=numb
+	storeb numdig+numnd numd
+	numnd+=1
+	# a last digit of 10 is one more of the digit before it
+	label carry
+	loadb numdig+numnd-1 as numd
+	if numd==10
+		if numnd>1
+			numnd-=1
+			loadb numdig+numnd-1 as numd
+			storeb numdig+numnd-1 numd+1
+			jmp carry
+		end
+		storeb numdig 1
+		numk+=1
+	end
+	# the number is 0.digits times ten to the numk
+	if numk+3<20
+		ifsle numk 0
+			storeb nump+numo 48
+			storeb nump+numo+1 46
+			numo+=2
+			while numk
+				storeb nump+numo 48
+				numo+=1
+				numk+=1
+			end
+			numi=0
+		else
+			numi=0
+			while numi<numk
+				numc=0
+				if numi<numnd
+					loadb numdig+numi as numc
+				end
+				storeb nump+numo numc+48
+				numo+=1
+				numi+=1
+			end
+			storeb nump+numo 46
+			numo+=1
+			if numi>=numnd
+				storeb nump+numo 48
+				ret numo+1
+			end
+		end
+		while numi<numnd
+			loadb numdig+numi as numc
+			storeb nump+numo numc+48
+			numo+=1
+			numi+=1
+		end
+		ret numo
+	end
+	loadb numdig as numc
+	storeb nump+numo numc+48
+	numo+=1
+	if numnd>1
+		storeb nump+numo 46
+		numo+=1
+		numi=1
+		while numi<numnd
+			loadb numdig+numi as numc
+			storeb nump+numo numc+48
+			numo+=1
+			numi+=1
+		end
+	end
+	storeb nump+numo 101
+	numk-=1
+	numc=43
+	ifslt numk 0
+		numc=45
+		numk=0-numk
+	end
+	storeb nump+numo+1 numc
+	numo+=2
+	if numk>=100
+		storeb nump+numo numk/100+48
+		numo+=1
+		numk%=100
+	end
+	storeb nump+numo numk/10+48
+	storeb nump+numo+1 numk%10+48
+	ret numo+2
 end

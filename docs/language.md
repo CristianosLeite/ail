@@ -1339,12 +1339,13 @@ call putn a+b
 
 ## The num library
 
-`lib/std/num.aiw` reads numbers from decimal text. A [float literal](#float-literals) of a source is read by the compiler, with `numdouble` of this file; for text that a program has when it runs, this file is the way to a double.
+`lib/std/num.aiw` reads numbers from decimal text and writes a double as one. A [float literal](#float-literals) of a source is read by the compiler, with `numdouble` of this file; for text that a program has when it runs, this file is the way to a double.
 
 | Function | Does |
 |---|---|
 | `numint p n` | the whole number in the `n` bytes at `p`, with an optional `-` before it, as a signed 64-bit value and 1; 0 and 0 for text that is no such number or one that does not fit |
 | `numdouble p n` | the double nearest to the number in the `n` bytes at `p` and 1; 0 and 0 for text that is no number |
+| `numtext v p` | writes the double `v` at `p`, which has room for 24 bytes, as the shortest decimal text that names it: its length, or 0 for an infinity and for no number |
 
 ```
 use "lib/std/io.aiw"
@@ -1354,12 +1355,16 @@ call numdouble "2.5e3" as y ok
 fadd x y as z
 ftoi z as n
 call putn n                        # 2500
+buf t 24
+call numtext z t as n              # "2500.1"
+call print t n
 ```
 
 - **What `numdouble` takes**: an optional `+` or `-`, digits with at most one `.` among them, of which at least one is a digit, and an optional exponent of ten, `e` or `E` with an optional sign and at least one digit. This is every number of JSON and what C and most programs print, and a little more (`.5`, `5.`, `+7`). No blank, no `inf` or `nan`, no hexadecimal form; nothing may stand before or after the number, so a caller cuts the text first.
 - **Rounding**: the result is the binary64 nearest to the exact value of the text, however many digits it has, and of two that are as near the one whose last bit is 0, as `strtod` of C gives it under round to nearest. So a double that was printed with 17 digits, or with the shortest digits that name it, is read back as the same bits.
 - **Too large, too small**: a value above every double is an infinity and one below half of the smallest a zero, each with the sign of the text, and the second result is 1: these are values, not errors. `-0` is the zero with the sign.
 - **How**: a number of at most 15 digits with a power of ten up to 22 is one multiplication or division of exact doubles. Any other is computed roughly in doubles and then compared, as whole numbers of any length, with the middle between that double and its neighbour, and moved until none is nearer. The whole numbers, limbs of 32 bits, are in the frame of the function (about 5 KiB); nothing is allocated and nothing is kept between calls, so tasks may call it at once. Up to 768 digits are kept; more are counted as one digit that is not 0, which rounds the same.
+- **Writing a double**: `numtext` gives the text with the fewest digits that `numdouble` reads as the same bits, and of those of that length the one nearest to the double, a tie to the even digit: at most 17 digits. The form is that of `repr` of Python, which JSON, C and `numdouble` read: a point among the digits or `.0` behind them (`0.1`, `3.0`, `-0.0`, `1234.5`), and a power of ten with a sign and at least two digits where it is below -4 or above 15 (`1e+16`, `1.5e-07`, `5e-324`). The text is never longer than 24 bytes and nothing is written behind its length. The digits are computed with whole numbers (Steele and White, as Burger and Dybvig wrote it), five of 40 limbs in the frame of the function, 1.6 KiB; nothing is allocated.
 - **A binary32** is `f8to4` of the result, which rounds a second time. A text that names the double a binary32 widens to, as a program prints one from that double, gives that binary32.
 - **Names**: the library owns every name that starts with `num`; a program has no `var` of such a name.
 
@@ -1440,7 +1445,7 @@ call putn sum                                                    # 8
 - **Depth**: arrays and objects may be nested 128 deep; a value nested deeper is no value. `jsonvalue` calls itself once a level, about 100 bytes of stack each.
 - **Names**: two members of one name are allowed, and `jsonget` returns the first. A name is compared by what it says, so `"\u0061"` is the name `a`.
 - **Numbers**: the bytes of a number are what `numdouble` takes, and `numint` if it has no fraction and no exponent; a number that fits neither a double nor 64 bits is still a value, and the program decides.
-- **Writing**: `jsonadds` writes a quote and a backslash with a backslash before them, a line feed, a carriage return and a tab as `\n`, `\r` and `\t`, any other byte below 0x20 as `\u00` and two digits, and every other byte as it is; the string is valid if the bytes are well-formed UTF-8, which it does not check. Braces, commas, `null` and a number the program has as text are added with `byadd`. There is no function that writes a double.
+- **Writing**: `jsonadds` writes a quote and a backslash with a backslash before them, a line feed, a carriage return and a tab as `\n`, `\r` and `\t`, any other byte below 0x20 as `\u00` and two digits, and every other byte as it is; the string is valid if the bytes are well-formed UTF-8, which it does not check. Braces, commas, `null` and a number the program has as text are added with `byadd`. A double is written by `numtext` of `lib/std/num.aiw` into 24 bytes of the program, which are then added the same way; an infinity and no number, which JSON cannot say, are the length 0.
 - **Names of the library**: it owns every name that starts with `json`; a program has no `var` of such a name.
 
 ## The algo library
