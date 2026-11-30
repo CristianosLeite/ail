@@ -107,30 +107,6 @@ fn httpdline httpdb httpdv
 	tail byadd httpdb " Status\x0d\n"
 end
 
-# 1 if one of the words of the httpdn bytes at httpdp, which commas and
-# blanks are between, is the httpdm bytes at httpdq, whatever the case
-# of its letters
-fn httpdword httpdp httpdn httpdq httpdm
-	httpdi=0
-	while httpdi<httpdn
-		httpdj=httpdi
-		label more
-		if httpdj<httpdn
-			loadb httpdp+httpdj as httpdk
-			if (httpdk!=44)&(httpdk!=32)&(httpdk!=9)
-				httpdj+=1
-				jmp more
-			end
-		end
-		call httpsame httpdp+httpdi httpdj-httpdi httpdq httpdm as httpdk
-		if httpdk
-			ret 1
-		end
-		httpdi=httpdj+1
-	end
-	ret 0
-end
-
 # One connection, the descriptor httpdc: a request is read, the handler
 # httpdf is called with httpdx and the request, and the response is
 # written, and so on while the connection is kept. The result is the
@@ -273,12 +249,12 @@ async fn httpdconn httpdc httpdf httpdx
 	call httpfield httpdp httpdh "connection" as httpdg httpdk
 	httpdo=httpdu==0
 	if httpdg
-		call httpdword httpdg httpdk "close" as httpdr
+		call httpword httpdg httpdk "close" as httpdr
 		if httpdr
 			httpdo=0
 		else
 			if httpdu
-				call httpdword httpdg httpdk "keep-alive" as httpdo
+				call httpword httpdg httpdk "keep-alive" as httpdo
 			end
 		end
 	end

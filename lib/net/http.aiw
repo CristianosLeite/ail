@@ -29,6 +29,9 @@ use "lib/async/chan.aiw"
 #          take; 0 for no limit
 #     104  the most bytes a response may have; 0 for 64 MiB
 #     112  written by httpcall: the length of the head of the response
+#     120  0 for a connection of its own for this request; 1 for a
+#          connection that is kept for the next request, in which
+#          httpcall then writes what it holds
 #
 # httpcall is an async function. Its result is the status of the
 # response, 200 to 599, and the buffer then holds the head of the
@@ -41,11 +44,26 @@ use "lib/async/chan.aiw"
 # no HTTP or ends early, -90 (EMSGSIZE) for one that is too long, -12
 # without memory.
 #
-# It is a small client for a program that asks a service it knows: one
-# connection a request ("Connection: close"), no TLS, no names (the
-# address is a number; httpurl reads "http://127.0.0.1:8080/path"), no
-# redirects, no compression. A response 1xx before the real one is
-# passed over.
+# It is a small client for a program that asks a service it knows: no
+# TLS, no names (the address is a number; httpurl reads
+# "http://127.0.0.1:8080/path"), no redirects, no compression. A
+# response 1xx before the real one is passed over.
+#
+# A request has a connection of its own and says "Connection: close",
+# unless the cell at 120 is 1: then the connection is left open after a
+# response that allows it, and the next httpcall with the same 128
+# bytes sends its request there, to the address and port the connection
+# was made to, whatever the request says then. A response allows it if
+# its body has a length or is in chunks, nothing came behind it, and
+# the server did not say "Connection: close" (or, as HTTP/1.0, said
+# "keep-alive"). After any other response and after an error the
+# connection is closed and the next request makes one. A connection
+# that the server closed meanwhile is found closed before a request is
+# sent, and another is made; one that the server closes while the
+# request is on its way is the error of that request, which is not sent
+# again. One request at a time is sent with the 128 bytes. httpend
+# closes the connection that is kept; a program calls it when it is
+# done, since nothing else closes it.
 #
 # Every variable and parameter of this file has a name that starts with
 # "http"; a program has no var of such a name (see lib/std/io.aiw).
@@ -107,6 +125,30 @@ fn httpis httpp httpn httpq httpm
 		httpi+=1
 	end
 	ret 1
+end
+
+# 1 if one of the words of the httpn bytes at httpp, which commas and
+# blanks are between, is the httpm bytes at httpq, whatever the case of
+# its letters: "close" in the value of a line Connection
+fn httpword httpp httpn httpq httpm
+	httpi=0
+	while httpi<httpn
+		httpj=httpi
+		label more
+		if httpj<httpn
+			loadb httpp+httpj as httpk
+			if (httpk!=44)&(httpk!=32)&(httpk!=9)
+				httpj+=1
+				jmp more
+			end
+		end
+		call httpsame httpp+httpi httpj-httpi httpq httpm as httpk
+		if httpk
+			ret 1
+		end
+		httpi=httpj+1
+	end
+	ret 0
 end
 
 # The value of the header line of the name httpq httpm in the head of
@@ -726,11 +768,28 @@ async fn httpbody httpfd httpb httpms httpmax httpeof httpkeep
 	ret httpr
 end
 
+# Close the connection that httpcall keeps for the request of the 128
+# bytes at httpq, if there is one; the next request makes one and keeps
+# it again. The result is that of the close, 0 if there was none.
+fn httpend httpq
+	load httpq+120 as httpo
+	if httpo>1
+		store httpq+120 1
+		call asyncclose httpo-2 as httpr
+		ret httpr
+	end
+	ret 0
+end
+
 # Send the request of the 128 bytes at httpq, as the head of this file
 # has them, and read the response into the bytes buffer httpb, which is
 # emptied first: the status, or a negative error.
 async fn httpcall httpq httpb
 	local httpw 24
+	local httpz 8
+	# httpo: 0, or the connection is to be kept: 1, or 2 more than the
+	# descriptor of the one an earlier request left
+	load httpq+120 as httpo
 	load httpq+96 as httpms
 	load httpq+104 as httpmax
 	ifz httpmax
@@ -791,7 +850,11 @@ async fn httpcall httpq httpb
 		load httpq+8 as httpa
 		call byaddn httpw httpa
 	end
-	call byadd httpw "\x0d\nConnection: close\x0d\n"
+	if httpo
+		call byadd httpw "\x0d\n"
+	else
+		call byadd httpw "\x0d\nConnection: close\x0d\n"
+	end
 	load httpq+64 as httpp
 	load httpq+72 as httpn
 	if httpn
@@ -814,43 +877,64 @@ async fn httpcall httpq httpb
 	end
 	call byadd httpw "\x0d\n"
 	call byadd httpw httpp httpn
-	load httpq as httpa
-	load httpq+8 as httpl
-	# The connect is kept by this task and not given to a limit, since
-	# its result is a descriptor that only this task can close: the
-	# limit is a timer of its own, and whichever of the two is done
-	# first, and also when this task is cancelled while it waits, the
-	# connect is ended and asked for what it has.
-	call asyncconnect httpa httpl as httph
-	httpfd=0-12
-	if httph
+	# The connection an earlier request left is this request's from here
+	# on, if its other end has not closed it since: a read of it that
+	# waits says that it is open, and is cancelled; one that is done has
+	# the end, an error or a byte that no request asked for.
+	httpfd=0-1
+	if httpo>1
+		store httpq+120 1
+		httpfd=httpo-2
+		call asyncread httpfd httpz 1 as httph
 		httpr=0
-		if httpms
-			call asyncsleep httpms as https
-			httpr=0-12
-			if https
-				call asyncfirst httph https as httpg
-				if httpg
-					await httpg as httpr
-				end
-				call asynccancel https
-				await https as httpt
-			end
-			if httpr
-				call asynccancel httph
-			end
+		if httph
+			call asynccancel httph as httpr
+			await httph as httpt
 		end
-		await httph as httpfd
-		if httpr
-			# the time ran out, this task was cancelled, or there was
-			# no memory: a connection that was made all the same is
-			# closed
-			ifsge httpfd 0
-				call asyncclose httpfd
+		ifz httpr
+			call asyncclose httpfd
+			httpfd=0-1
+		end
+	end
+	ifslt httpfd 0
+		load httpq as httpa
+		load httpq+8 as httpl
+		# The connect is kept by this task and not given to a limit, since
+		# its result is a descriptor that only this task can close: the
+		# limit is a timer of its own, and whichever of the two is done
+		# first, and also when this task is cancelled while it waits, the
+		# connect is ended and asked for what it has.
+		call asyncconnect httpa httpl as httph
+		httpfd=0-12
+		if httph
+			httpr=0
+			if httpms
+				call asyncsleep httpms as https
+				httpr=0-12
+				if https
+					call asyncfirst httph https as httpg
+					if httpg
+						await httpg as httpr
+					end
+					call asynccancel https
+					await https as httpt
+				end
+				if httpr
+					call asynccancel httph
+				end
 			end
-			httpfd=httpr
-			if httpr==1
-				httpfd=0-62
+			await httph as httpfd
+			if httpr
+				# the time ran out, this task was cancelled, or there was
+				# no memory: a connection that was made all the same is
+				# closed
+				ifsge httpfd 0
+					call asyncclose httpfd
+				end
+				httpfd=httpr
+				if httpr==1
+					httpfd=0-62
+				end
 			end
 		end
 	end
@@ -927,19 +1011,56 @@ async fn httpcall httpq httpb
 		ret httpf
 	end
 	store httpq+112 httph
+	# whether the server leaves the connection open: HTTP/1.1 unless it
+	# says "close", HTTP/1.0 only if it says "keep-alive"
+	if httpo
+		loadb httpp+7 as httpc
+		httpo=httpc!=48
+		call httpfield httpp httph "connection" as httpa httpe
+		if httpe
+			call httpword httpa httpe "close" as httpr
+			if httpr
+				httpo=0
+			else
+				if httpc==48
+					call httpword httpa httpe "keep-alive" as httpo
+				end
+			end
+		end
+	end
 	if httpnobody|(httpv==204)|(httpv==304)|(httpv==101)
 		store httpb+8 httph
+		if httpo&(httpn==httph)&(httpv!=101)
+			store httpq+120 httpfd+2
+			ret httpv
+		end
 		call asyncclose httpfd
 		ret httpv
 	end
-	call httpbody httpfd httpb httpms httpmax 1 0 as httpt
+	# a body that ends with the connection leaves none to keep
+	httpe=0
+	if httpo&(httpf!=0)
+		httpe=httpz
+	end
+	call httpbody httpfd httpb httpms httpmax 1 httpe as httpt
 	httpr=0-12
 	if httpt
 		await httpt as httpr
 	end
-	call asyncclose httpfd
 	ifslt httpr 0
+		call asyncclose httpfd
 		ret httpr
 	end
+	if httpe
+		# kept if nothing came behind the body, which is cut off
+		load httpz as httpn
+		load httpb+8 as httpl
+		if httpn==httpl
+			store httpq+120 httpfd+2
+			ret httpv
+		end
+		store httpb+8 httpn
+	end
+	call asyncclose httpfd
 	ret httpv
 end

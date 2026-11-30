@@ -1849,6 +1849,8 @@ await s
 | Function | Does |
 |---|---|
 | `httpcall q b` | an async function: sends the request of the 128 bytes at `q` and reads the response into the bytes buffer `b`; its result is the status, or a negative error |
+| `httpend q` | closes the connection that `httpcall` keeps for the request at `q`, if there is one; the result of the close, or 0 |
+| `httpword p n q m` | 1 if one of the words of `p n`, which commas and blanks are between, is `q m`, whatever the case: `close` in the value of a line `Connection` |
 | `httpfield p n q m` | the value of the header line of the name `q m` in the head `p n`, whatever the case of the name and without the blanks around it: address and length, or 0 and 0 |
 | `httphead p n` | the length of the head at the start of the bytes, with the empty line that ends it; 0 if that line is not there |
 | `httpstatus p n` | the status of the response with this head, or 0 |
@@ -1871,6 +1873,7 @@ The request is 128 bytes that the caller owns, all zero to start with:
 | 96 | the milliseconds that the connect, the write and each read may take; 0 for no limit |
 | 104 | the most bytes a response may have; 0 for 64 MiB |
 | 112 | written by `httpcall`: the length of the head of the response |
+| 120 | 0 for a connection of its own for this request; 1 for a connection that is kept for the next, in which `httpcall` then writes what it holds |
 
 ```
 use "lib/std/io.aiw"
@@ -1896,8 +1899,9 @@ call print x+h len-h                # the body
 
 - **The response**: after a status of 200 to 599 the buffer holds the head, the status line and the header lines with the empty line, and after it the whole body as the server meant it: as many bytes as `Content-Length` says, the chunks of `Transfer-Encoding: chunked` put together, or everything up to the end of the connection. Two lines `Content-Length` that do not say the same number, a `Transfer-Encoding` other than `chunked` alone or on two lines, a `Content-Length` together with a `Transfer-Encoding`, a header line without a colon or with a blank before it (all of which `httpframe` finds in one walk over the head), and a status above 599, are -71: no other rule is taken in their place. A response `1xx` before the real one is passed over. A `HEAD`, a 204 and a 304 have no body.
 - **Errors** are a negative result, after which the buffer is not to be read: the error of the kernel for the socket (-111 nobody listens, -104 reset), -62 for a step above the limit, -71 (`EPROTO`) for an answer that is no HTTP or ends before it is whole, -90 (`EMSGSIZE`) for a head above 64 KiB, a response above the limit or a chunk whose size no body may have, -12 without memory. A limit of time that cannot be made cancels the step it was for, whose error is then -125.
-- **What it is not**: one connection a request (`Connection: close`), no TLS, no names (the address is a number), no redirects, no compression, no cookies. It is the client of a program that asks a service it knows, on the same machine or network.
-- **Cancelling** `httpcall` (`asynccancel`, or a limit of the program around it) ends it with -125 and leaves no connection open: the connect is kept by the task and asked for what it has, also when it was done and not yet taken.
+- **A connection that is kept**: a request makes a connection, says `Connection: close` and closes it after the response, unless the cell at 120 is 1. Then the connection is left open after a response that allows it, and the next `httpcall` with the same 128 bytes sends its request there, to the address and port the connection was made to. A response allows it if its body has a length or is in chunks, nothing came behind it, and the server did not say `Connection: close` (one of HTTP/1.0 must say `keep-alive`); after any other response and after an error the connection is closed, and the next request makes one. A server closes a connection that was idle for long: that is found before a request is sent, by a read that would wait if the connection were open, and another is made. A connection that the server closes while the request is on its way is the error of that request, which is not sent a second time, since the server may have acted on it. One request at a time uses the 128 bytes, and `httpend q` closes what is kept when the program is done, which nothing else does.
+- **What it is not**: no TLS, no names (the address is a number), no redirects, no compression, no cookies. It is the client of a program that asks a service it knows, on the same machine or network.
+- **Cancelling** `httpcall` (`asynccancel`, or a limit of the program around it) ends it with -125 and leaves no connection open, a kept one neither: the connect is kept by the task and asked for what it has, also when it was done and not yet taken.
 - **Several at once**: `httpcall` is a task, so requests that are started and awaited later run together, each with its own request bytes and buffer.
 - **Names**: the library owns every name that starts with `http`; a program has no `var` of such a name.
 

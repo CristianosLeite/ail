@@ -968,6 +968,22 @@ program that first needs them).
   answered by the handler say `Connection: close`, and what it
   expects did not change. The client still makes a connection for
   each request, and nothing was measured.
+- [x] A connection that is kept by the client (2026-11-29, left for
+  later with the library and by the item above): `httpcall` made a
+  connection for every request and said `Connection: close`. With 1
+  in the cell at 120 of the request it now leaves the connection
+  open after a response that has a length or chunks, nothing behind
+  it and no `close` (HTTP/1.0: a `keep-alive`), keeps the descriptor
+  in that cell, and sends the next request of the same 128 bytes
+  there. Before it does, a read of one byte says whether the server
+  closed the connection meanwhile: one that waits is cancelled, one
+  that is done has another connection made. No request is sent a
+  second time. `httpend` closes what is kept; `httpdword` of the
+  server became `httpword` of `lib/net/http.aiw`, which both use.
+  `tests/lib_http_kept`, against a server that answers with the
+  number of the connection and of the request on it; it gave the
+  same output 100 times on Linux and, compiled for Windows, 10 times
+  on Windows 11. Nothing was measured.
 
 ## Float literals
 

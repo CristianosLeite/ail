@@ -1,0 +1,16 @@
+GET /a 200 [c1r1k] kept 1
+GET /a 200 [c1r2k] kept 1
+POST /c 200 [c1r3k] kept 1
+HEAD /h 200 [] kept 1
+GET /n 204 [] kept 1
+GET /x 200 [c1r6k] kept 0
+GET /a 200 [c2r1k] kept 1
+GET /d 200 [c2r2k] kept 1
+GET /a 200 [c3r1k] kept 1
+GET /o 200 [c3r2k] kept 0
+GET /e 200 [c4r1k] kept 0
+GET /f 200 [c5r1k] kept 0
+GET /a 200 [c6r1k] kept 1
+ended 010
+GET /a 200 [c7r1-] kept 0
+tasks that are not done: 0
