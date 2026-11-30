@@ -119,11 +119,13 @@ published; the seed 7, which had the runtime in C, is not.
 
 ## Statements on several integers
 
-- [ ] A sum of squared differences of integers of 16 bits, as `fdot4`
-  is for binary32, or statements on several integers at an address as
-  `padd` and `pmadd` are for doubles (2026-11-29). The search of the
-  proof of concept compared one coordinate after the other, where the
-  programs it was measured against use AVX2, and its 99th percentile
-  stayed 10 percent above the best of them (0.310 against 0.280 ms).
-  That the difference is the search is a guess: the time of the
-  search alone is to be measured against a C program first.
+- [ ] `ssd2` against a C program, and with AVX2 (2026-11-30). The
+  statement ([BACKLOG.md](BACKLOG.md)) takes eight integers a round
+  with SSE2 and was timed against a loop in AIL alone, 3.5 to 4 times
+  as fast; the programs the proof of concept was measured against
+  take sixteen with AVX2. The search of the proof of concept is to be
+  timed with it, against a C program, before more is written: that
+  its 99th percentile (0.310 against 0.280 ms) is the search is still
+  a guess. Statements on several integers at an address, as `padd`
+  is for doubles, wait for a program that needs a result that is a
+  run of integers.

@@ -1997,3 +1997,24 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   name that is a `local` say what they said. 29 expected messages
   got the place; `tests/duplicate_first_in_use.aiw` has the first in
   a file of `use`.
+
+## Statements on several integers
+
+- [x] A sum of squared differences of integers of 16 bits
+  (2026-11-30): `ssd2 p q n as x`, on the model of `fdot4`, one number
+  for two runs, so that reading, subtracting, squaring and adding are
+  one loop of the compiler. A row of `optab` with three operands:
+  eight elements a round with SSE2, the difference without its sign
+  from `pmaxsw`, `pminsw` and `psubw`, which 16 bits hold for every
+  two values, its square from `pmullw` and `pmulhuw`, sums of 64
+  bits; what is left one at a time. Right for the whole range, 65535
+  squared too. Measured before it was written, a loop in AIL of
+  `load2`, a subtraction and a multiplication (Core i7-12700H, WSL2,
+  three runs each): 60 million runs of 16 took 0.81 to 1.57 seconds
+  and take 0.24 to 0.26 with the statement, 12 million of 100 took
+  0.94 to 1.00 and take 0.27 to 0.29, 1.5 million of 1024 took 1.06
+  to 1.16 and take 0.28 to 0.32. No C program was timed, there being
+  no C compiler on the machine, and ail-bench was not run.
+  `tests/int_ssd2` compares it with the loop for every count up to 40
+  at 18 addresses and with what Python computed for runs of 70,000;
+  its case of `tests/insn.cases` has the bytes of GNU `as`.

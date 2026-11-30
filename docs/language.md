@@ -414,6 +414,29 @@ fdot4 a p q n as x
 
 `fdot4` is `fdot` for data kept as [binary32](#single-precision): the `n` elements from `p` on are binary32, 4 bytes each, and those from `q` on doubles, 8 bytes each. Each binary32 is made a double as `f4to8` makes it, which rounds nothing, multiplied by its double, and the rounded product added to the sum: the bits of the loop above with `load4 p as v`, `f4to8 v as v`, an `fmul` with the double at `q` and the `fadd`, `p` stepped by 4 and `q` by 8. The addresses need no alignment. It is the statement for a score against stored vectors: the query is widened once into doubles, and each vector is read where it lies.
 
+### A sum of squared differences
+
+```
+ssd2 p q n as x
+```
+
+`ssd2` is for integers what `fdot4` is for binary32, the statement for a distance between stored vectors: the `n` integers of 16 bits from the address `p` on and the `n` from `q` on, 2 bytes each and read with their sign (-32768 to 32767), are subtracted one from the other, and `x` is the sum of the squares of the differences. It is the number this loop gives:
+
+```
+x=0
+while n
+	load2 p as a
+	load2 q as b
+	d=(a^32768)-(b^32768)
+	x+=d*d
+	p+=2
+	q+=2
+	n-=1
+end
+```
+
+Every pair of values is right, also -32768 against 32767, whose difference 16 bits do not hold and whose square 32 bits with a sign do not; the sum is of 64 bits, which no run that memory holds fills. Whole numbers have no order of adding to keep, so the compiler takes eight elements at a time (SSE2, which every x86-64 has) and the rest one at a time; a loop written out took 3.5 to 4 times as long for runs of 16, 100 and 1024. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
+
 ### Atomic operations
 
 ```
