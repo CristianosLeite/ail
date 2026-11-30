@@ -123,13 +123,14 @@ published; the seed 7, which had the runtime in C, is not.
   division where C multiplies (`allocs` lost 13% to that before its
   sizes were a mask).
 - [ ] Services the proof of concept of 2026-11-29 asked the kernel
-  for by number, which a program for Windows cannot: a file mapped
-  into memory (`lseek` and `mmap`; aildb maps its snapshots the same
-  way), a socket of the Unix domain that listens and one that
-  connects, a descriptor passed to another process (`sendmsg` and
-  `recvmsg` with `SCM_RIGHTS`), and an option of a socket
-  (`setsockopt`, for `TCP_NODELAY` and `SO_REUSEADDR`). The mapping is
-  the first, since two projects need it.
+  for by number, which a program for Windows cannot: a socket of the
+  Unix domain that listens and one that connects, a descriptor passed
+  to another process (`sendmsg` and `recvmsg` with `SCM_RIGHTS`), and
+  an option of a socket (`setsockopt`, for `TCP_NODELAY`). Two things
+  it asked for the same way were there already and are no part of
+  this: a file mapped into memory is the services `seek`, `map` and
+  `unmap` on both platforms ([runtime.md](runtime.md)), and `listen`
+  sets `SO_REUSEADDR` on Linux before it binds.
 
 ## Statements on several integers
 
