@@ -2,3 +2,7 @@
 # compiles behind every program, so that these bytes are behind the
 # buffers of the program.
 buf rt_state 6800
+# The byte that says whether the processor was asked for AVX2 and what
+# it answered, which the code of a statement with a wide form reads and
+# writes (wname of compiler/tables.aiw); nothing of rt.aiw names it.
+buf rt_wide 8

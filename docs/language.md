@@ -435,7 +435,7 @@ while n
 end
 ```
 
-Every pair of values is right, also -32768 against 32767, whose difference 16 bits do not hold and whose square 32 bits with a sign do not; the sum is of 64 bits, which no run that memory holds fills. Whole numbers have no order of adding to keep, so the compiler takes eight elements at a time (SSE2, which every x86-64 has) and the rest one at a time; a loop written out took 3.5 to 4 times as long for runs of 16, 100 and 1024. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
+Every pair of values is right, also -32768 against 32767, whose difference 16 bits do not hold and whose square 32 bits with a sign do not; the sum is of 64 bits, which no run that memory holds fills. Whole numbers have no order of adding to keep, so the compiler takes eight elements at a time (SSE2, which every x86-64 has) and the rest one at a time; a loop written out took 3.5 to 4 times as long for runs of 16, 100 and 1024. Where the processor has AVX2 it takes sixteen at a time, in [a wide form](#wide-forms). With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
 
 ### The distance to a box
 
@@ -469,7 +469,11 @@ while n
 end
 ```
 
-The loop says what two runs that are no box give: an element is compared with the larger of itself and that of `l`, then with the smaller of that and that of `h`, so where `l` is above `h` it is the distance to `h`. Every three values are right, also -32768 against a box at 32767; the sum is of 64 bits. The compiler takes eight elements at a time and the rest one at a time, as for `ssd2`, and has no jump where the loop has two: 60 million boxes of 16 elements took 0.24 seconds where the loop above, on values that fall at random on either side of their box, took 5.2, and a loop of C without a jump 0.60. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
+The loop says what two runs that are no box give: an element is compared with the larger of itself and that of `l`, then with the smaller of that and that of `h`, so where `l` is above `h` it is the distance to `h`. Every three values are right, also -32768 against a box at 32767; the sum is of 64 bits. The compiler takes eight elements at a time and the rest one at a time, as for `ssd2`, sixteen in [a wide form](#wide-forms), and has no jump where the loop has two: 60 million boxes of 16 elements took 0.24 seconds where the loop above, on values that fall at random on either side of their box, took 5.2, and a loop of C without a jump 0.60. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
+
+### Wide forms
+
+`ssd2` and `box2` are compiled twice in one place: eight elements a round with SSE2, which every x86-64 has, and in front of that sixteen a round with AVX2, which runs only where the processor and the system have it. A program says nothing for it and is one file for every x86-64: the first such statement that runs asks the processor (`cpuid`, and `xgetbv` for whether the system keeps the wider registers of a thread) and notes the answer in a byte of the runtime, and every one after it reads the byte. The result is the same number either way, since whole numbers are added in no order that matters. On a Core i7-12700H 60 million runs of 16 elements took 0.18 seconds with the wide form of `ssd2` and 0.22 without it, 12 million of 100 took 0.16 and 0.23, 1.5 million of 1024 took 0.12 to 0.13 and 0.23; for `box2` 0.20 to 0.21 and 0.25, 0.19 and 0.27, 0.15 and 0.28. A run shorter than 16 goes to the narrow form with a few instructions more than it had: 60 million of 8 took 0.15 seconds either way.
 
 ### Atomic operations
 

@@ -2123,3 +2123,50 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   other's place and for two runs that are none, and with what Python
   computed for runs of 70,000; its case of `tests/insn.cases` has the
   bytes of GNU `as`.
+- [x] `ssd2` and `box2` with AVX2, sixteen elements a round, where
+  the processor has it (user, 2026-11-30: the two statements of
+  `TODO.md` written; the todo named `ssd2`, and `box2` has the same
+  loop). How a program says that it may use more than SSE2 was not
+  decided, and the agent chose that it says nothing: a statement has
+  a wide form, a row of the table `wtab`, which the compiler writes
+  before the code of its row, and code before both that reads a byte
+  of the runtime, `rt_wide`, and while the byte is 0 asks the
+  processor (`cpuid` for the leaves 0, 1 and 7, `xgetbv` for what the
+  system keeps of a thread) and writes 1 or 2. The wide form takes
+  whole rounds and leaves the rest to the row, its sum in `r8`, so
+  the row is what it was and a program is one file for every x86-64.
+  Rejected: a word in the source or an argument of the compiler,
+  which make a program that ends on an older processor; asking the
+  processor in every statement, which costs more than a run of 16;
+  and asking when the process starts, which every program would pay
+  for. The second flag byte of a row had no bit left, so 2 in it
+  says this of a row that is no call (`compiler.md`, Wide forms).
+  Timed against a C program first, as the todo asked (Core
+  i7-12700H, Linux 7.0, gcc 15.2 `-O2`, one processor by `taskset`,
+  three runs each; 60 million runs of 16, 12 million of 100, 1.5
+  million of 1024): for the sum of squared differences a loop that
+  gcc made no vectors of took 0.32, 0.42 and 0.48 seconds, the
+  instructions of `ssd2` as intrinsics 0.18, 0.19 and 0.23, and the
+  same in 256 bits 0.14, 0.11 and 0.12; for the box 0.60 to 0.61,
+  0.67 to 0.68 and 0.75, then 0.22, 0.25 and 0.28, then 0.17, 0.16
+  and 0.14. Two other ways to make the squares 64 bits, a shift with
+  a blend and sums of bytes by `vpsadbw`, were no faster at 16. A
+  loop with `vpmaddwd`, which is not right for every two values,
+  took 0.10, 0.06 and 0.04 (one run each). In AIL, the same counts:
+  `ssd2` takes 0.18, 0.16 and 0.12 to 0.13 seconds and took 0.22,
+  0.23 and 0.23 with the byte set to 1, which keeps it from the wide
+  form; `box2` takes 0.20 to 0.21, 0.19 and 0.15 and took 0.25, 0.27
+  and 0.28. 60 million runs of 8, which have no wide round, take
+  0.15 for `ssd2` and 0.16 to 0.17 for `box2` either way. Checked:
+  `tests/int_wide` compares both statements with a loop for every
+  count up to 70 at 18 addresses as the processor says, with the
+  byte set to 1 and with it 0 again; it and `tests/int_ssd2` and
+  `tests/int_box2` gave the same under `qemu-x86_64` 10.2 as a
+  Nehalem, which has no AVX2 and wrote 1, and as a Haswell, which
+  wrote 2, and under Wine; the two cases of `tests/insn.cases` have
+  the whole code as GNU `as` writes it; `tests/tables.sh` refuses a
+  flag without a row of `wtab` and a row without a flag, and
+  `tests/rt.sh` requires the state in a program with `ssd2`. Not
+  checked: a processor that has AVX2 under a system that does not
+  keep its registers, the one answer of `xgetbv` that no machine
+  here gives; Windows itself; and ail-bench was not run.

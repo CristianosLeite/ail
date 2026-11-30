@@ -6,7 +6,8 @@
 # name twice, a flag that no statement has, a row split over two lines, a
 # missing end, a table of the wrong size, a syscall number that is not
 # the kernel's, a service of the runtime that a statement calls with
-# another number of values.
+# another number of values, a wide form of no statement or a statement
+# without the one its flag says it has.
 cd "$(dirname "$0")/.." || exit 1
 out=$(awk '
 function bad(msg) { printf "%s (line %d)\n", msg, NR; nbad++ }
@@ -26,6 +27,7 @@ BEGIN {
     size["retc"] = 11; size["fnpush"] = 10; size["zeroes"] = 14
     size["zerolen"] = 6; size["pushlen"] = 7; size["probe"] = 36; size["asytst"] = 5; size["asypoll"] = 15; size["asyret"] = 11; size["asyawt"] = 23; size["asysus"] = 9; size["regtab"] = 18
     size["argnum"] = 9; size["varnum"] = 6; size["exit0"] = 3; size["callkw"] = 4; size["rowas"] = 4
+    size["wpre"] = 106; size["wname"] = 7
     size["exkw"] = 48; size["xopc"] = 48; size["xord"] = 13; size["nops"] = 45
     # x86-64 Linux, from asm/unistd_64.h
     split("read 0 write 1 open 2 close 3 stat 4 fstat 5 lseek 8 mmap 9 mprotect 10 " \
@@ -48,7 +50,7 @@ $1 != "data" { bad("not a data line"); next }
         seen[table] = 1
     }
     bytes(line)
-    if (table != "optab" && table != "sysnames" && table != "rtnames") { count[table] += nb; next }
+    if (table != "optab" && table != "sysnames" && table != "rtnames" && table != "wtab") { count[table] += nb; next }
     if (ended[table]) { bad("row after the end of " table); next }
     if (nb == 1 && b[1] == 0) { ended[table] = 1; next }
     # one row: length, name, then the rest
@@ -62,6 +64,12 @@ $1 != "data" { bad("not a data line"); next }
     if ((table, name) in names) bad("name twice: " name)
     names[table, name] = 1
     p = 2 + len
+    if (table == "wtab") {
+        if (nb != p + b[p]) bad("wrong code length of a wide form: " name)
+        if (!(name in wide)) bad("wide form of no statement: " name)
+        delete wide[name]
+        next
+    }
     if (table == "rtnames") {
         if (nb != p + 3) { bad("wrong row length: " name); next }
         if (b[p + 3] != 0 && b[p + 3] != 2 && b[p + 3] != 3) bad("flag of a service: " name)
@@ -93,6 +101,8 @@ $1 != "data" { bad("not a data line"); next }
         }
         if (f1 % 4 == 3) bad("as both required and forbidden: " name)
         if (cnt > 4) bad("operand count: " name)
+        # 2 as the second flag of a row that is no call: a row of wtab
+        if (int(f1 / 16) % 2 == 0 && int(f2 / 2) % 2 == 1) wide[name] = 1
     }
     nrows++
 }
@@ -100,6 +110,8 @@ END {
     if (!ended["optab"]) bad("optab has no end")
     if (!ended["sysnames"]) bad("sysnames has no end")
     if (!ended["rtnames"]) bad("rtnames has no end")
+    if (!ended["wtab"]) bad("wtab has no end")
+    for (n in wide) bad("statement without its wide form: " n)
     for (n in svc) {
         if (rtnum[n] != svc[n]) bad("statement and service of another entry: " n)
         else if (rtargs[n] != svccnt[n]) bad("statement and service of other values: " n)

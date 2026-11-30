@@ -179,7 +179,12 @@ runtime keeps, the buffer `rt_state`, so that its bytes are behind the
 buffers of the program. The table `rtnames` of the compiler says for
 each service whether it has anything there; a program that calls no
 such service has no bytes of state, and one that keeps nothing in
-memory has no writable segment.
+memory has no writable segment. Behind `rt_state` it declares
+`rt_wide`, 8 bytes that no service reads: the code of a statement with
+a wide form, `ssd2` and `box2`, keeps in the first whether the
+processor has AVX2 (0 not asked yet, 1 no, 2 yes;
+[compiler.md](compiler.md#wide-forms)), and a program with such a
+statement has the state as one that calls a service has.
 
 The first line of `rt.aiw` is the first that a process runs: `stack
 rt_state` keeps the stack the process starts with, which is what

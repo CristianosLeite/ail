@@ -750,6 +750,48 @@ fn alloc
 		c+=1
 	end
 end
+# What stands before the code of a statement that has a wide form, the
+# row of wtab with its name (wn, wl): lea r9, [rip+rel32] with the address
+# of the byte of the runtime that says whether the processor has AVX2, a
+# use of the name wname, which the runtime declares behind the program,
+# so that its state is memory of the program; the code that reads the
+# byte and asks the processor if nobody has (wpre); jne rel32 over the
+# wide form; and the wide form. The name read last stays what it was.
+fn wide
+	call eb 76
+	call eb 141
+	call eb 13
+	s=ns
+	l=nl
+	i=immpos
+	immpos=op
+	call e4 0
+	ns=wname
+	nl=7
+	call addref 0
+	ns=s
+	nl=l
+	immpos=i
+	rtuse|=2
+	call cp wpre 106
+	r=wtab
+	label a
+	loadb r as l
+	r+=1
+	if l==wl
+		call eqn r wn l as c
+		jnz c f
+	end
+	loadb r+l as c
+	r=r+l+1+c
+	jmp a
+	label f
+	loadb r+l as c
+	call eb 15
+	call eb 133
+	call e4 c
+	call cp r+l+1 c
+end
 # the code of the statement, after checking its operand count; a call
 # also leaves room for its rel32 and is recorded
 fn eop
@@ -840,11 +882,26 @@ fn eop
 	call cp r+4+n c-n
 	jmp h
 	label m
+	# a wide form: 2 as the second flag of a row that is no call
+	loadb r+2 as w
+	w&=2
+	if f&16
+		w=0
+	end
+	if w
+		call wide
+	end
 	loadb r+3 as c
 	p=r+4+xskip
 	c-=xskip
 	xskip=0
 	call cp p c
+	if w
+		# add rax, r8: the sum of the wide form and that of the row
+		call eb 76
+		call eb 1
+		call eb 192
+	end
 	label h
 	jz f&16 w
 	i=ai

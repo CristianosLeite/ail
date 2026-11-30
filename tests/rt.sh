@@ -45,6 +45,9 @@ printf 'buf b 16\nrt write 1 b 16\n' | "$ailc" > "$tmp/buf" 2> /dev/null
 [ "$(mem "$tmp/buf")" -eq 16 ] || r=1
 printf 'buf b 16\nalloc 8 as p\n' | "$ailc" > "$tmp/alloc" 2> /dev/null
 [ "$(mem "$tmp/alloc")" -gt 16 ] || r=1
+# a statement with a wide form keeps what the processor has there
+printf 'buf b 16\nssd2 b b 8 as x\n' | "$ailc" > "$tmp/wide" 2> /dev/null
+[ "$(mem "$tmp/wide")" -gt 16 ] || r=1
 say rt_in_executable $r
 
 # a program runs with no descriptor open, and says so by its status

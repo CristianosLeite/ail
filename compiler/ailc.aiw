@@ -14,6 +14,8 @@ var ip ie op ai nv cur ns nl
 var nbufs bsssz nlabels nfix infn topvars fnskip labbase fixbase cn cl
 # kwn, kwl = the keyword of a spawn or join, the name of the function they call
 var kwn kwl
+# wn, wl = the name of the statement at hand, if it has a wide form
+var wn wl
 # fnasy = 1 in an async function; asyn, asyl = the word async of it, the
 # name of the function that makes its task
 var fnasy asyn asyl
@@ -389,6 +391,12 @@ loadb cur+2 as d
 if d&16
 	if infn
 		call eplace
+	end
+end
+ifz f&16
+	if d&2
+		wn=ns
+		wl=nl
 	end
 end
 call xclass as d
