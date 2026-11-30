@@ -2735,12 +2735,33 @@ fn rt_recvfd rt_fd
 	end
 	# no byte and nothing beside it is the end of a stream; a socket of
 	# single messages (SO_TYPE, 3, says 2) has no end, so there it is a
-	# message without its byte
+	# message without its byte. One of messages in sequence (5) has
+	# both: it is the end if the other end sends no more (POLLHUP,
+	# POLLRDHUP) and no message with anything in it waits, which a
+	# look at the next one says without taking it
 	ifz rt_r|rt_cn|(rt_fl&8)
-		store rt_v 0
-		store rt_v+8 4
-		sys rt_getsockopt rt_fd 1 3 rt_v rt_v+8
-		load4 rt_v as rt_k
+		store rt_c 0
+		store rt_c+8 4
+		sys rt_getsockopt rt_fd 1 3 rt_c rt_c+8
+		load4 rt_c as rt_k
+		if rt_k==5
+			store rt_c+16 0
+			store4 rt_c+16 rt_fd
+			store2 rt_c+20 0x2000
+			sys rt_poll7 rt_c+16 1 0
+			load2 rt_c+22 as rt_k
+			ifz rt_k&0x2010
+				ret -71
+			end
+			store rt_m+40 0
+			store4 rt_m+48 0
+			sys rt_recvmsg rt_fd rt_m 0x42 as rt_r
+			load4 rt_m+48 as rt_fl
+			if (rt_r==1)|(rt_fl&8)
+				ret -71
+			end
+			ret -32
+		end
 		if rt_k!=2
 			ret -32
 		end

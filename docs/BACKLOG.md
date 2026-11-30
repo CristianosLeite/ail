@@ -1981,7 +1981,13 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   before its records were looked at, and its descriptors left open:
   the records are gone through first, and no byte is -32 only with
   nothing beside it on a socket that is none of single messages
-  (`tests/rt_recvfd_empty`, status 12 before).
+  (`tests/rt_recvfd_empty`, status 12 before). A fourth found that
+  a socket of messages in sequence (`SOCK_SEQPACKET`), which takes a
+  message without a byte and has an end too, was told of the end for
+  such a message from an end that was open: there it is the end only
+  if the other end sends no more and the next message, looked at and
+  not taken, has no byte and nothing beside it (the same test,
+  status 15 before).
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the

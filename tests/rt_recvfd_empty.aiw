@@ -1,8 +1,14 @@
 # a message without a byte, which a socket of single messages takes:
 # recvfd refuses one with a descriptor beside it and leaves that
 # descriptor closed, refuses one with nothing beside it, and still says
-# of a stream whose other end is closed that it is
+# of a stream whose other end is closed that it is. A socket of messages
+# in sequence takes such a message too and has an end: the message is
+# refused while the other end is open or a message with a byte waits,
+# and the end is said when it is reached
 buf m 56
+buf u 16
+buf io 16
+buf by 8
 buf cm 32
 buf p 16
 buf q 16
@@ -38,10 +44,30 @@ load4 q as c
 load4 q+4 as d
 sys close c as c0
 rt recvfd d as r3
+# a pair for messages in sequence that does not wait
+sys 53 1 0x805 0 u as ss
+load4 u as g
+load4 u+4 as h
+sys sendmsg g m 0 as s3
+rt recvfd h as r4
+rt recvfd h as r5
+sys sendmsg g m 0 as s4
+store io by
+store io+8 1
+store m+16 io
+store m+24 1
+sys sendmsg g m 0 as s5
+sys close g as c4
+rt recvfd h as r6
+rt recvfd h as r7
+rt recvfd h as r8
 x=(sp==0)&(s1==0)&(r1==-71)&(f1==f0)
+x+=((ss==0)&(s3==0)&(r4==-71)&(r5==-11))*16
+x+=((s4==0)&(s5==1)&(c4==0)&(r6==-71)&(r7==-71)&(r8==-32))*32
 x+=((s2==0)&(r2==-71))*2
 x+=((sq==0)&(c0==0)&(r3==-32))*4
 sys close a as c1
 sys close b as c2
 sys close d as c3
-rt exit x+((c1==0)&(c2==0)&(c3==0))*8
+sys close h as c5
+rt exit x+((c1==0)&(c2==0)&(c3==0)&(c5==0))*8
