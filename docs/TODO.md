@@ -107,9 +107,10 @@ published; the seed 7, which had the runtime in C, is not.
 - [ ] The gaps to C closed, each change measured first. Known: every
   executable has all of the runtime, 17.8 KiB, where it could have the
   functions it reaches; a service compiled in place moves its values
-  through the variables of its function; a division by a constant is a
-  division where C multiplies (`allocs` lost 13% to that before its
-  sizes were a mask).
+  through the variables of its function. A division by a number that
+  is written is a multiplication since 2026-11-30
+  ([BACKLOG.md](BACKLOG.md)); a signed one (`sdiv`, `smod`) and one
+  in a line that has a string are divisions still.
 - [ ] What the services of 2026-11-29 left (`sockopt`, `listenu`,
   `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): a
   descriptor passed to another process is of Linux alone, and what

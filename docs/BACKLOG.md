@@ -1958,6 +1958,28 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   of Windows, which says nothing of a file Wine made. `win_ail`
   failed once in six runs, in the one that ran every test, and was
   not looked into.
+- [x] A division by a number that is written is a multiplication
+  (2026-11-30, one of the gaps to C: `allocs` lost 13% to a division
+  before its sizes were a mask): `/` and `%` by a number of 3 or
+  more that is no power of two were `xor edx, edx` and `div`, where
+  a C compiler multiplies. `xdivc` of `compiler/expr.aiw` writes
+  `mov rdx, m`, `mul rdx` and a shift of the high half, with `m` the
+  2^(64+s) divided by the number and rounded up, for the least `s`
+  whose `m` gives the quotient of every value of 64 bits; where no
+  such `s` is below the bits of the number (7, 1000) it writes the
+  low 64 bits of an `m` of 65 and the `sub`, `shr`, `add`, `shr` that
+  make up for the bit. A remainder is the value less the quotient
+  times the number (`imul`), for a number below 2^31. A number of
+  2^62 or more, 0, and the signed statements divide as before.
+  Measured first, as the item asks: a loop of 300 million rounds of
+  `s+=i/10+i%1000+i/7` took 2.82 to 2.95 seconds compiled by the
+  compiler before and 0.55 to 0.71 after, three runs each (Core
+  i7-12700H, WSL2). The compiler compiles itself to the same file,
+  which has such divisions. `tests/expr_divide_by_number` compares
+  1,590 quotients and remainders of 55 numbers with what Python
+  computed; five cases of `tests/insn.cases` have the bytes that GNU
+  `as` writes; six more programs of 200 numbers and 13,000 values
+  each were compared once and not kept. ail-bench was not run.
 
 ## Messages of the compiler
 

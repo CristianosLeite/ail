@@ -143,8 +143,10 @@ args as p ; i=1 ; while (i<p)&(p!=i) ; i+=1 ; end | e8........4889c3bd0100000048
 x=5 ; x=(x^x>>13)*1664525+1013904223 | bb050000004889d848c1e80d4831d84869c00d66190048055ff36e3c4889c3 | mov ebx, 5 ; mov rax, rbx ; shr rax, 13 ; xor rax, rbx ; imul rax, rax, 1664525 ; add rax, 1013904223 ; mov rbx, rax
 x=5 ; y=x/2+x%8 | bb050000004889dd48d1ed4889d84883e0074801c5 | mov ebx, 5 ; mov rbp, rbx ; shr rbp, 1 ; mov rax, rbx ; and rax, 7 ; add rbp, rax
 x=5 ; y=x/1+x%1 | bb050000004889dd4889d84883e0004801c5 | mov ebx, 5 ; mov rbp, rbx ; mov rax, rbx ; and rax, 0 ; add rbp, rax
-x=5 ; y=x/3 | bb050000004889d8bd0300000031d248f7f54889c5 | mov ebx, 5 ; mov rax, rbx ; mov ebp, 3 ; xor edx, edx ; div rbp ; mov rbp, rax
-x=5 ; y=x%10 | bb050000004889d8bd0a00000031d248f7f54889d04889c5 | mov ebx, 5 ; mov rax, rbx ; mov ebp, 10 ; xor edx, edx ; div rbp ; mov rax, rdx ; mov rbp, rax
+x=5 ; y=x/3 | bb050000004889d848baabaaaaaaaaaaaaaa48f7e248d1ea4889d04889c5 | mov ebx, 5 ; mov rax, rbx ; movabs rdx, 0xaaaaaaaaaaaaaaab ; mul rdx ; shr rdx, 1 ; mov rax, rdx ; mov rbp, rax
+x=5 ; y=x%10 | bb050000004889d84889c548bacdcccccccccccccc48f7e248c1ea03486bd20a4829d5 | mov ebx, 5 ; mov rax, rbx ; mov rbp, rax ; movabs rdx, 0xcccccccccccccccd ; mul rdx ; shr rdx, 3 ; imul rdx, rdx, 10 ; sub rbp, rdx
+x=5 ; y=x/7 | bb050000004889d84889c548ba932449922449922448f7e24829d548d1ed4801d548c1ed02 | mov ebx, 5 ; mov rax, rbx ; mov rbp, rax ; movabs rdx, 0x2492492492492493 ; mul rdx ; sub rbp, rdx ; shr rbp, 1 ; add rbp, rdx ; shr rbp, 2
+x=5 ; y=x%1000 | bb050000004889d84889c548ba77be9f1a2fdd240648f7e24889e84829d048d1e84801d048c1e8094869c0e80300004829c5 | mov ebx, 5 ; mov rax, rbx ; mov rbp, rax ; movabs rdx, 0x624dd2f1a9fbe77 ; mul rdx ; mov rax, rbp ; sub rax, rdx ; shr rax, 1 ; add rax, rdx ; shr rax, 9 ; imul rax, rax, 1000 ; sub rbp, rax
 x=5 ; y=(x-200)|(x&-2)^(x+0x7fffffff) | bb050000004889dd4881edc80000004889d84883e0fe4889df4881c7ffffff7f4831f84809c5 | mov ebx, 5 ; mov rbp, rbx ; sub rbp, 200 ; mov rax, rbx ; and rax, -2 ; mov rdi, rbx ; add rdi, 0x7fffffff ; xor rax, rdi ; or rbp, rax
 x=5 ; y=x+0x80000000 | bb050000004889ddb8000000804801c5 | mov ebx, 5 ; mov rbp, rbx ; mov eax, 0x80000000 ; add rbp, rax
 x=5 ; y=x*-3+x*0x123456789 | bb05000000486bebfd4889d848bf8967452301000000480fafc74801c5 | mov ebx, 5 ; imul rbp, rbx, -3 ; mov rax, rbx ; movabs rdi, 0x123456789 ; imul rax, rdi ; add rbp, rax
@@ -168,7 +170,7 @@ x=5 ; x<<=x | bb050000004889d948d3e3 | mov ebx, 5 ; mov rcx, rbx ; shl rbx, cl
 x=5 ; x=x*3 | bb05000000488d1c5b | mov ebx,0x5 ; lea rbx,[rbx+rbx*2]
 x=5 ; x=3*x | bb05000000488d1c5b | mov ebx,0x5 ; lea rbx,[rbx+rbx*2]
 x=5 ; x/=2 | bb0500000048d1eb | mov ebx, 5 ; shr rbx, 1
-x=5 ; x%=3 | bb050000004889d8bf0300000031d248f7f74889d04889c3 | mov ebx, 5 ; mov rax, rbx ; mov edi, 3 ; xor edx, edx ; div rdi ; mov rax, rdx ; mov rbx, rax
+x=5 ; x%=3 | bb050000004889d84889c748baabaaaaaaaaaaaaaa48f7e248d1ea486bd2034829d74889fb | mov ebx, 5 ; mov rax, rbx ; mov rdi, rax ; movabs rdx, 0xaaaaaaaaaaaaaaab ; mul rdx ; shr rdx, 1 ; imul rdx, rdx, 3 ; sub rdi, rdx ; mov rbx, rdi
 var v ; v=5 ; v+=v*2 | b805000000488905<440f0000>488b05<3d0f0000>486bc002480305<320f0000>488905<2b0f0000> | mov eax, 5 ; mov [rip + 3908], rax ; mov rax, [rip + 3901] ; imul rax, rax, 2 ; add rax, [rip + 3890] ; mov [rip + 3883], rax
 fn f a b ; c=a+b ; d=c*c ; ret d ; end | e91a00000053554889c34889fd4801eb480fafdb4889d85d5bc331c05d5bc3 | {disp32} jmp 1f ; push rbx ; push rbp ; mov rbx, rax ; mov rbp, rdi ; add rbx, rbp ; imul rbx, rbx ; mov rax, rbx ; pop rbp ; pop rbx ; ret ; xor eax, eax ; pop rbp ; pop rbx ; ret ; 1:
 set "s" as x | e90100000073488d05f8ffffff4889c3 | {disp32} jmp 9f ; s: .ascii "s" ; 9: lea rax, [rip + s] ; mov rbx, rax

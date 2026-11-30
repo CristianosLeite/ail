@@ -1011,8 +1011,127 @@ fn xshift o
 	label f
 	call xpush 7 d 0 0
 end
-# / and %: by a power of two a shift or a mask; else the left operand goes
-# to rax, rdx is cleared, and the quotient is in rax, the remainder in rdx
+# 2^(64+s) divided by d, which is no power of two: the low 64 bits of
+# the quotient, and the remainder
+fn xmagic d s
+	q=0
+	r=1
+	i=64+s
+	while i
+		c=r>>63
+		r<<=1
+		q<<=1
+		if c|(r>=d)
+			r-=d
+			q+=1
+		end
+		i-=1
+	end
+	ret q r
+end
+# shr <register g>, c
+fn xshri g c
+	call rexw 0 g
+	if c==1
+		call eb 209
+		call modrr 5 g
+	else
+		call eb 193
+		call modrr 5 g
+		call eb c
+	end
+end
+# imul <register g>, <register g>, v, which is below 2^31
+fn ximuli g v
+	call rexw g g
+	if v<128
+		call eb 107
+		call modrr g g
+		call eb v
+	else
+		call eb 105
+		call modrr g g
+		call e4 v
+	end
+end
+# rax / or % the number in xra, which is 3 or more, below 2^62 and no
+# power of two, by a multiplication: the quotient of n is the high half
+# of n times m, shifted right by s, where m is 2^(64+s) divided by the
+# number and rounded up, for the least s whose m is near enough, what
+# m times the number is above 2^(64+s) being at most 2^s. Where no s
+# below the bits of the number has such an m, the m of that many bits
+# has 65, and with its low 64 the quotient is h plus half of n less h,
+# shifted right by one less, h being the high half. The remainder is n
+# less the quotient times the number. rdx is free, as for a division.
+# The result is the register that has the value: rax, or another, and
+# rax is free then
+fn xdivc o
+	d=xra
+	l=0
+	c=d
+	while c
+		l+=1
+		c>>=1
+	end
+	s=0
+	g=0
+	m=0
+	r=0
+	while (s<l)&(g==0)
+		call xmagic d s as m r
+		if (d-r)<=(1<<s)
+			g=1
+		else
+			s+=1
+		end
+	end
+	t=16
+	if (g==0)|(o==2)
+		call xalloc as t
+		call mrr t 0
+	end
+	ifz g
+		call xmagic d l as m r
+	end
+	call movi 2 m+1
+	call rexw 0 2
+	call eb 247
+	call modrr 4 2
+	if g
+		if s
+			call xshri 2 s
+		end
+		if o==1
+			call mrr 0 2
+		else
+			call ximuli 2 d
+			call orr 41 t 2
+		end
+	else
+		if o==1
+			call orr 41 t 2
+			call xshri t 1
+			call orr 1 t 2
+			call xshri t l-1
+		else
+			call mrr 0 t
+			call orr 41 0 2
+			call xshri 0 1
+			call orr 1 0 2
+			call xshri 0 l-1
+			call ximuli 0 d
+			call orr 41 t 0
+		end
+	end
+	if t<16
+		call xrel 0
+		ret t
+	end
+	ret 0
+end
+# / and %: by a power of two a shift or a mask, by another number of 3
+# or more a multiplication (xdivc); else the left operand goes to rax,
+# rdx is cleared, and the quotient is in rax, the remainder in rdx
 fn xdiv o
 	if xrk==1
 		if xra
@@ -1032,6 +1151,16 @@ fn xdiv o
 				end
 				xra=n
 				tail xshift 6
+			end
+		end
+	end
+	m=0
+	if xrk==1
+		if xra>2
+			ifz xra>>62
+				if (o==1)|(xra<0x80000000)
+					m=1
+				end
 			end
 		end
 	end
@@ -1064,30 +1193,35 @@ fn xdiv o
 			call xrel xla
 		end
 	end
-	call xsrc xrk xra xrb xrc as s x y
-	if s==1
-		call xalloc as t
-		call movi t x
-		s=0
-		x=t
-		y=1
-	end
-	call eb 49
-	call eb 210
-	ifz s
-		call rexw 0 x
-		call eb 247
-		call modrr 6 x
-		if y
-			call xrel x
-		end
+	if m
+		call xdivc o as x
+		call xpush 7 x 0 0
 	else
-		call emem 6 x y 247
+		call xsrc xrk xra xrb xrc as s x y
+		if s==1
+			call xalloc as t
+			call movi t x
+			s=0
+			x=t
+			y=1
+		end
+		call eb 49
+		call eb 210
+		ifz s
+			call rexw 0 x
+			call eb 247
+			call modrr 6 x
+			if y
+				call xrel x
+			end
+		else
+			call emem 6 x y 247
+		end
+		if o==2
+			call mrr 0 2
+		end
+		call xpush 7 0 0 0
 	end
-	if o==2
-		call mrr 0 2
-	end
-	call xpush 7 0 0 0
 end
 # cmp <left operand>, <right operand>. The left one is compared in the
 # register of its variable if it is one that has a register, else in a
