@@ -1794,3 +1794,10 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   now asked to be above 2 and below 4096 and every close to be 0.
   Other tests have `(fd>2)` as their only word on an open; to look
   through them is an item of `TODO.md`.
+- [x] The names `epoll_create1`, `epoll_ctl`, `epoll_wait`,
+  `epoll_pwait2`, `accept4`, `sendmsg`, `recvmsg` and `setsockopt` for
+  the number of `sys` (2026-11-29): a source wrote them as 291, 233,
+  232, 441, 288, 46, 47 and 54, which a proof of concept of that day
+  did throughout. They are rows of `sysnames`, 48 names now, in the
+  list of `tests/tables.sh` and in the table of `docs/language.md`;
+  `tests/sys_named_epoll.aiw` waits for a pipe with three of them.

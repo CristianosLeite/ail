@@ -135,11 +135,6 @@ published; the seed 7, which had the runtime in C, is not.
   `recvmsg` with `SCM_RIGHTS`), and an option of a socket
   (`setsockopt`, for `TCP_NODELAY` and `SO_REUSEADDR`). The mapping is
   the first, since two projects need it.
-- [ ] The names `epoll_create1`, `epoll_ctl`, `epoll_wait`,
-  `epoll_pwait2`, `accept4`, `sendmsg`, `recvmsg` and `setsockopt` in
-  `sysnames`, which a source writes as 291, 233, 232, 441, 288, 46, 47
-  and 54 now (2026-11-29). Each goes into the list of
-  `tests/tables.sh` and the table of `docs/language.md`.
 
 ## Statements on several integers
 
