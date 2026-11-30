@@ -496,8 +496,11 @@ end
 # everything up to the end of the connection; with httpeof 0 and neither
 # line there is no body. httpms is the limit of a read and httpmax the
 # most bytes the buffer may come to hold. The result is 0, or the error,
-# -71 also for a head that httpframe does not read.
-async fn httpbody httpfd httpb httpms httpmax httpeof
+# -71 also for a head that httpframe does not read. What was read behind
+# the message is cut off, unless httpkeep is the address of 8 bytes:
+# those then get the length of the head and the body, and the bytes
+# behind them, the start of a next message, stay in the buffer.
+async fn httpbody httpfd httpb httpms httpmax httpeof httpkeep
 	load httpb as httpp
 	load httpb+8 as httpn
 	call httphead httpp httpn as httph
@@ -600,7 +603,13 @@ async fn httpbody httpfd httpb httpms httpmax httpeof
 					httpq=httpi+2
 					jmp trailer
 				end
-				store httpb+8 httpw
+				ifz httpkeep
+					store httpb+8 httpw
+					ret 0
+				end
+				# what is behind the empty line goes behind the body
+				call httppack httpb httpw httpi+2
+				store httpkeep httpw
 				ret 0
 			end
 			# what is not taken is moved down first, so that what is
@@ -686,10 +695,18 @@ async fn httpbody httpfd httpb httpms httpmax httpeof
 			end
 			jmp rest
 		end
+		if httpkeep
+			store httpkeep httph+httpv
+			ret 0
+		end
 		store httpb+8 httph+httpv
 		ret 0
 	end
 	ifz httpeof
+		if httpkeep
+			store httpkeep httph
+			ret 0
+		end
 		store httpb+8 httph
 		ret 0
 	end
@@ -915,7 +932,7 @@ async fn httpcall httpq httpb
 		call asyncclose httpfd
 		ret httpv
 	end
-	call httpbody httpfd httpb httpms httpmax 1 as httpt
+	call httpbody httpfd httpb httpms httpmax 1 0 as httpt
 	httpr=0-12
 	if httpt
 		await httpt as httpr

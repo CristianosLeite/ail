@@ -1826,7 +1826,7 @@ await s
 | `httpstatus p n` | the status of the response with this head, or 0 |
 | `httpurl p n` | reads `http://` an IPv4 address or `localhost`, a port or not, a path or not: the address as a number, the port (80), the address and length of the path, and 1; or zeros and 0 |
 | `httpip p n` | reads an IPv4 address written with dots, or `localhost`: the number and 1, or 0 and 0 |
-| `httpbody fd b ms max eof`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too |
+| `httpbody fd b ms max eof keep`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too. What was read behind the message is cut off, unless `keep` is the address of 8 bytes and not 0: those get the length of the head and the body, and the bytes behind them stay in the buffer |
 | `httplimit h ms` | the handle to await in the place of `h` for it to take `ms` milliseconds at most; 0 if `h` is 0, which a caller looks at before it awaits |
 | `httpframe p n` | what the head says of the body, in one walk over its lines: 1 and the number of `Content-Length`, 2 and 0 for `Transfer-Encoding: chunked`, 0 and 0 with neither, or -71 and 0 for a head that is not to be read: a header line without a colon, a name of no bytes or with a blank or a byte that is no visible ASCII character (`Content-Length : 5`), a transfer coding that is not `chunked` alone or stands twice, a length that is no number, two lengths that differ, or a length and a transfer coding |
 
@@ -1879,7 +1879,7 @@ call print x+h len-h                # the body
 
 | Function | Does |
 |---|---|
-| `httpdserve l f x` | an async function: accepts the connections of the listening socket `l` and, for each, reads one request, calls the handler at the address `f` with `x` and the request, and writes the response; its result is the error that ended the accepting |
+| `httpdserve l f x` | an async function: accepts the connections of the listening socket `l` and, for each, reads a request, calls the handler at the address `f` with `x` and the request, and writes the response, one request after the other while the connection is kept; its result is the error that ended the accepting |
 
 The handler is an async function of two values, the `x` of the program and the request, 136 bytes that are good until the handler is done:
 
@@ -1893,6 +1893,7 @@ The handler is an async function of two values, the `x` of the program and the r
 | 72 | the content type of the response, address and length: `text/plain` unless the handler stores another, bytes that stay good after it is done |
 | 88 | a bytes buffer, empty, to which the handler adds the body of the response |
 | 112 | the descriptor of the connection |
+| 120 | 0; a handler that stores another number has the connection closed after its response |
 
 ```
 use "lib/std/bytes.aiw"
@@ -1916,10 +1917,11 @@ await httpdserve l f 0          # until l is closed
 
 - **One task a connection**, so a handler that waits, for a file, a timer or a request of its own, keeps no other connection waiting. What it returns is not looked at, but for -125, the result of a task that was cancelled while it waited: the connection is then closed without a response.
 - **The server answers itself**, and calls no handler: 400 for what is no request of HTTP/1 or has a head that `httpframe` does not read (a header line without a colon or with a blank before it, two lengths that differ, a transfer coding other than `chunked`, a length and a transfer coding), 417 for an expectation other than `100-continue` (which it answers with `100 Continue` before it reads the body), 431 for a head above 64 KiB, 413 for a body above 16 MiB. A connection that ends, or sends nothing for 30 seconds, gets no answer.
-- **The response** has the status line, `Content-Type`, `Content-Length` and `Connection: close`, and the connection is closed after it: one request a connection. The answer to a `HEAD` has the length and not the body; a response of the status 204 or 304 is sent without the body, whatever the handler added, and a 204 without a length.
+- **The response** has the status line, `Content-Type` and `Content-Length`. The answer to a `HEAD` has the length and not the body; a response of the status 204 or 304 is sent without the body, whatever the handler added, and a 204 without a length.
+- **A connection is kept** after a response, for the next request of the client: one of HTTP/1.1 need not ask for it, and one of HTTP/1.0 asks with `Connection: keep-alive` and is told the same. A request that was read behind the one before it, written at once with it, is answered after it, also behind a body or chunks. The connection is closed, and the response says `Connection: close`, when the request says so (`close` among the words of its line `Connection`), when it is HTTP/1.0 and asks for nothing, when the handler stores a number at 120 of the request, and after every response the server answers itself. One that is kept and sends nothing for 30 seconds is closed with no answer, as one that never sent; there is no limit to the requests of a connection. The request, its buffer and the task are those of the connection, used again for each request.
 - **Without memory**: `httpdserve` ends with -12 when an accept or the task of a connection cannot be made, having closed the connection it had accepted; a handler whose task cannot be made is answered with 500. A response is written whole or not at all.
 - **Stopping**: `asyncclose l` ends `httpdserve` with -125. Connections that are open then are served to their end by their own tasks; `asyncrun` waits for them.
-- **What it is not**: no TLS, no connection that is kept, no routing: the handler looks at the method and the target.
+- **What it is not**: no TLS, no routing: the handler looks at the method and the target.
 - **Names**: the server owns every name that starts with `httpd`.
 
 ## Comments

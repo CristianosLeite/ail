@@ -33,8 +33,8 @@ toolchain, the command, the compiler and the library.
 `lib/net/httpd.aiw` are written, and the version 0.1.1 of AIL is the
 first that has them ([BACKLOG.md](BACKLOG.md)).
 
-- [ ] Left for later: a connection that is kept, TLS and names for the
-  client; the server measured under many connections.
+- [ ] Left for later: a connection that is kept by the client, TLS
+  and names for it; the server measured under many connections.
 
 A proof of concept of 2026-11-29 was a service that answers a search
 for nearest neighbours over HTTP, two processes behind a balancer that
@@ -42,13 +42,10 @@ passes them its connections, at 1,200 requests a second on one
 processor. It was written with `sys` throughout, 400 lines, since the
 library did not serve it; its sources were not kept. The items below
 and the two marked with that date under Runtime are what it lacked.
-Nothing of them was asked for by the user yet.
+The user asked for the connection that is kept and for the services
+(2026-11-29, [BACKLOG.md](BACKLOG.md)); nothing of the two items
+below was asked for yet.
 
-- [ ] A connection that is kept in `lib/net/httpd.aiw`: the server
-  writes `Connection: close` and closes after each response, and a
-  client that sends its requests over a few connections, as a
-  balancer and a load test do, cannot be served by it. This was why
-  the proof of concept had a server of its own.
 - [ ] A wait of the poller with a limit, as an option that is off
   unless asked for: the thread that sleeps in `epoll_wait` with no
   limit lets its processor go idle, and the first request after that

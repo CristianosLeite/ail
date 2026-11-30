@@ -949,6 +949,25 @@ program that first needs them).
   `tests/lib_num_text`, whose `.out` is what Python writes for the
   same bits, also reads 2,997 doubles of random bits again with
   `numdouble`.
+- [x] A connection that is kept in `lib/net/httpd.aiw` (user,
+  2026-11-29): the server wrote `Connection: close` and closed after
+  each response, and a client that sends its requests over a few
+  connections, as a balancer and a load test do, could not be served
+  by it, which was why a proof of concept of that day had a server
+  of its own. `httpdconn` now reads the next request when it has
+  written a response: the connection of HTTP/1.1 is kept unless the
+  request says `close`, the one of HTTP/1.0 only for `keep-alive`,
+  and none after a response the server answers itself or when the
+  handler stores a number at 120 of the request. `httpbody` has a
+  sixth value, the address of 8 bytes that get the length of the
+  message, with which what was read behind it stays in the buffer:
+  a request written at once with the one before, also behind a body
+  or chunks, is answered after it. A connection that sends nothing
+  for 30 seconds is closed as before. `tests/lib_httpd_kept`; the
+  requests of `tests/lib_httpd_serve` that are written as bytes and
+  answered by the handler say `Connection: close`, and what it
+  expects did not change. The client still makes a connection for
+  each request, and nothing was measured.
 
 ## Float literals
 
