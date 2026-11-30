@@ -224,7 +224,7 @@ async fn httpdconn httpdc httpdf httpdx
 			jmp close
 		end
 	end
-	call httpbody httpdc httpdb httpdwait httpdmost+httpdh 0 httpdz as httpdt
+	call httprest httpdc httpdb httpdwait httpdmost+httpdh 0 httpdz as httpdt
 	httpdr=0-12
 	if httpdt
 		await httpdt as httpdr

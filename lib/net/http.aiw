@@ -541,8 +541,10 @@ end
 # -71 also for a head that httpframe does not read. What was read behind
 # the message is cut off, unless httpkeep is the address of 8 bytes:
 # those then get the length of the head and the body, and the bytes
-# behind them, the start of a next message, stay in the buffer.
-async fn httpbody httpfd httpb httpms httpmax httpeof httpkeep
+# behind them, the start of a next message, stay in the buffer. This is
+# httpbody with that one value more, under a name of its own so that
+# httpbody takes the five values it always took.
+async fn httprest httpfd httpb httpms httpmax httpeof httpkeep
 	load httpb as httpp
 	load httpb+8 as httpn
 	call httphead httpp httpn as httph
@@ -765,6 +767,17 @@ async fn httpbody httpfd httpb httpms httpmax httpeof httpkeep
 	ifsgt httpr 0
 		jmp all
 	end
+	ret httpr
+end
+
+# httprest for a message with nothing to keep behind it: the body is
+# read and what was read behind the message is cut off
+async fn httpbody httpfd httpb httpms httpmax httpeof
+	call httprest httpfd httpb httpms httpmax httpeof 0 as httpt
+	ifz httpt
+		ret 0-12
+	end
+	await httpt as httpr
 	ret httpr
 end
 
@@ -1042,7 +1055,7 @@ async fn httpcall httpq httpb
 	if httpo&(httpf!=0)
 		httpe=httpz
 	end
-	call httpbody httpfd httpb httpms httpmax 1 httpe as httpt
+	call httprest httpfd httpb httpms httpmax 1 httpe as httpt
 	httpr=0-12
 	if httpt
 		await httpt as httpr

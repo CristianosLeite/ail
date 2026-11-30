@@ -1881,7 +1881,8 @@ await s
 | `httpstatus p n` | the status of the response with this head, or 0 |
 | `httpurl p n` | reads `http://` an IPv4 address or `localhost`, a port or not, a path or not: the address as a number, the port (80), the address and length of the path, and 1; or zeros and 0 |
 | `httpip p n` | reads an IPv4 address written with dots, or `localhost`: the number and 1, or 0 and 0 |
-| `httpbody fd b ms max eof keep`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too. What was read behind the message is cut off, unless `keep` is the address of 8 bytes and not 0: those get the length of the head and the body, and the bytes behind them stay in the buffer |
+| `httpbody fd b ms max eof`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too. What was read behind the message is cut off |
+| `httprest fd b ms max eof keep` | `httpbody` that leaves what was read behind the message in the buffer, the start of the next one: `keep` is the address of 8 bytes that get the length of the head and the body (with 0 it is `httpbody`) |
 | `httplimit h ms` | the handle to await in the place of `h` for it to take `ms` milliseconds at most; 0 if `h` is 0, which a caller looks at before it awaits |
 | `httpframe p n` | what the head says of the body, in one walk over its lines: 1 and the number of `Content-Length`, 2 and 0 for `Transfer-Encoding: chunked`, 0 and 0 with neither, or -71 and 0 for a head that is not to be read: a header line without a colon, a name of no bytes or with a blank or a byte that is no visible ASCII character (`Content-Length : 5`), a transfer coding that is not `chunked` alone or stands twice, a length that is no number, two lengths that differ, or a length and a transfer coding |
 

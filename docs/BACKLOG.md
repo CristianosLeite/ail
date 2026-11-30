@@ -958,9 +958,13 @@ program that first needs them).
   written a response: the connection of HTTP/1.1 is kept unless the
   request says `close`, the one of HTTP/1.0 only for `keep-alive`,
   and none after a response the server answers itself or when the
-  handler stores a number at 120 of the request. `httpbody` has a
-  sixth value, the address of 8 bytes that get the length of the
-  message, with which what was read behind it stays in the buffer:
+  handler stores a number at 120 of the request. `httprest` is
+  `httpbody` with a sixth value, the address of 8 bytes that get
+  the length of the message, with which what was read behind it
+  stays in the buffer (it was `httpbody` itself at first, and a
+  program that called that with five values no longer compiled,
+  which a review of 2026-11-30 found; `httpbody` has its five
+  again):
   a request written at once with the one before, also behind a body
   or chunks, is answered after it. A connection that sends nothing
   for 30 seconds is closed as before. `tests/lib_httpd_kept`; the
