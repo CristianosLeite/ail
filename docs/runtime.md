@@ -93,6 +93,7 @@ result is a value.
 | 68 | `connectu` | address and length of a path | a socket for a stream, connected to the one that listens at the path, that does not wait, or an error: -2 if nothing is at the path, -111 if nobody listens there, -11 if too many wait to be accepted; -36 and -22 as for `listenu`. It is read, written (`send`), watched and closed like a socket that `connect` connected |
 | 69 | `sendfd` | socket of the Unix domain, descriptor | 0, or an error: the descriptor is passed to the process at the other end of the socket, which takes it with `recvfd`; it stays open here. With it goes one byte that `recvfd` takes. -11 if the socket takes nothing now, -9 for a descriptor that is none, -88 for one that is no socket, -32 if the other end is closed. Linux alone |
 | 70 | `recvfd` | socket of the Unix domain | a descriptor that the other end passed with `sendfd`, or an error. It is a descriptor of this process for the same open file, socket or pipe: the place in a file and whether it waits are shared with the one that was sent, and a program that `start` starts does not get it unless it is given. -11 if there is none now, -32 if the other end is closed, -71 for bytes that came without a descriptor, of which one is taken. Linux alone |
+| 71 | `pollns` | poller, address, most events (up to 64), nanoseconds or -1 | as `poll`, with the time in nanoseconds: a wait shorter than a millisecond. Linux before 5.11 and Windows wait the whole milliseconds that hold the time |
 
 The descriptors 0, 1 and 2 are the input, the output and the error
 output the process was started with. A path is its bytes, at most 4095,
@@ -598,6 +599,8 @@ Where a service cannot be on Windows what it is on Linux:
   Windows for it (-111, or -5 for one the runtime has no number
   for). The test `rt_unix` passed on Windows 11; it is named in
   `tests/wine.skip`, since Wine 10.0 makes no such socket.
+- `pollns` waits whole milliseconds, as `poll` does: Windows is asked
+  with a time in them (`WSAPoll`), so a time below one is one.
 - `sendfd` and `recvfd` are not services of the runtime of Windows,
   and a program for it that names one is an `unknown service`:
   Windows passes a socket by the number of the process that is to

@@ -24,7 +24,7 @@
 #   56  first and 64 last event that waits to write or connect
 # asyncio: 0 the poller plus 1, 8 the table of the records by
 # descriptor, 16 how many descriptors it has room for, 24 the generation
-# given last. An event of the poller carries descriptor and generation, so that
+# given last, 32 the nanoseconds of asyncidle or 0. An event of the poller carries descriptor and generation, so that
 # one for a descriptor that was closed and given out again is dropped.
 #
 # An event of an operation has these values:
@@ -37,15 +37,44 @@
 #  104  bytes written so far (kind 4); 1 once connect was called (kind 5)
 # For a connect 80 and 88 are the address and the port, for a function
 # its address and the value it is called with behind the descriptor.
-buf asyncio 32
+buf asyncio 40
 buf asyncev 1024
+
+# A thread that waits for files with no limit lets its processor go
+# idle, and what comes first after that pays for waking it. With
+# asyncidle the wait is made of waits of asyncns nanoseconds, so that
+# the thread is never away for longer; 0 is a wait with no limit again,
+# which is how a program starts. It costs processor time while nothing
+# comes, more the shorter the wait.
+fn asyncidle asyncns
+	store asyncio+32 asyncns
+	ret 0
+end
 
 # what asynctick calls to sleep: wait at most asyncms milliseconds (-1:
 # without limit) for files to be ready, and ask again the events that
 # wait for them
 fn asyncpoll asyncms
 	load asyncio as asyncep
+	load asyncio+32 as asyncl
+	if asyncl
+		if asyncms
+			# waits of asyncl nanoseconds, one behind the other, until
+			# something is ready or they make up the time
+			asyncj=-1
+			if asyncms<0x80000000
+				asyncj=asyncms*1000000/asyncl+1
+			end
+			asyncn=0
+			while (asyncn==0)&(asyncj!=0)
+				rt pollns asyncep-1 asyncev 64 asyncl as asyncn
+				asyncj-=1
+			end
+			jmp asyncgot
+		end
+	end
 	rt poll asyncep-1 asyncev 64 asyncms as asyncn
+	label asyncgot
 	if asyncn>64
 		ret 0
 	end

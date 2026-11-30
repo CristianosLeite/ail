@@ -984,6 +984,31 @@ program that first needs them).
   number of the connection and of the request on it; it gave the
   same output 100 times on Linux and, compiled for Windows, 10 times
   on Windows 11. Nothing was measured.
+- [x] A wait of the poller with a limit (2026-11-30, noted on
+  2026-11-29 with a proof of concept whose loop of `epoll_pwait2`
+  gained 0.085 ms at the 99th percentile for 1.8 percent of a
+  processor): a thread that sleeps in the poller with no limit lets
+  its processor go idle, and the first request after that pays for
+  waking it. The service 71, `pollns`, is `poll` with its time in
+  nanoseconds (`epoll_pwait2` on Linux, `epoll_wait` with whole
+  milliseconds on a kernel before 5.11; Windows waits whole
+  milliseconds), and `asyncidle ns` of `lib/async/io.aiw` makes the
+  wait of `asyncpoll` one of waits of `ns` nanoseconds, off (0)
+  unless a program asks. Measured first, on `asyncpoll` with a copy
+  of the file that waited by `ppoll`, and then with the service: a
+  server of `lib/net/httpd.aiw` bound to one processor, a client on
+  another that sends a request every 833 microseconds on one
+  connection and reads without sleeping, 20,000 requests a run, five
+  runs each way under WSL2 (kernel 6.18, 16 processors). With a wait
+  of 60 microseconds the median of a response was 184 to 215
+  microseconds where it was 232 to 271 without, and the 99th
+  percentile 1,011 to 1,176 where it was 1,136 to 1,596, which is
+  within what the runs differ by. While nothing came the server took
+  32 to 46 percent of a processor, not 1.8: a wait that ends by its
+  time costs far more in that virtual machine. Nothing was measured
+  on a Linux that is no virtual machine. `tests/rt_pollns`, which
+  also passed under Wine and on Windows 11, and
+  `tests/async_poll_limit`.
 
 ## Float literals
 

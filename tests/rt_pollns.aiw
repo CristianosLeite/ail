@@ -1,0 +1,25 @@
+# a poll with its time in nanoseconds: nothing after a time that is
+# over, which was waited for; an event at once however long the time,
+# and with no limit; a time of 0 does not wait
+buf ev 32
+rt poller as p
+rt waker as w
+rt watch p w 1 7 as a
+rt clock as t0
+rt pollns p ev 2 20000000 as none
+rt clock as t1
+rt pollns p ev 2 0 as zero
+rt wakeup w
+rt pollns p ev 2 3000000000 as n1
+load ev as m1
+load ev+8 as g1
+rt clock as t2
+rt wakeup w
+rt pollns p ev 2 -1 as n2
+load ev+8 as g2
+rt pollns 999 ev 2 0 as bad
+ok=(a==0)&(none==0)&(zero==0)
+waited=(t1-t0>=20000000)&(t1-t0<2000000000)
+one=(n1==1)&(m1==1)&(g1==7)&(t2-t1<2000000000)
+two=(n2==1)&(g2==7)
+rt exit ok+waited*2+one*4+two*8+((bad>-4096)&(bad!=0))*16

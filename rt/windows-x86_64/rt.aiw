@@ -2659,6 +2659,19 @@ fn rt_poll rt_ep rt_out rt_max rt_ms
 	ret 0
 end
 
+# poll with the time in nanoseconds, a negative one for no limit.
+# Windows waits whole milliseconds: those that hold the time
+fn rt_pollns rt_ep rt_out rt_max rt_ns
+	rt_ms=-1
+	ifsgt rt_ns -1
+		rt_ms=(rt_ns+999999)/1000000
+		if rt_ms>0x7fffffff
+			rt_ms=-1
+		end
+	end
+	tail rt_poll rt_ep rt_out rt_max rt_ms
+end
+
 # A waker is a socket for single messages that is connected to itself:
 # wakeup sends it a byte, which nothing takes, so that a poller that is
 # given it to watch later is told so, and notes it in every poller that

@@ -40,21 +40,14 @@ A proof of concept of 2026-11-29 was a service that answers a search
 for nearest neighbours over HTTP, two processes behind a balancer that
 passes them its connections, at 1,200 requests a second on one
 processor. It was written with `sys` throughout, 400 lines, since the
-library did not serve it; its sources were not kept. The items below
-and the two marked with that date under Runtime are what it lacked.
+library did not serve it; its sources were not kept. The item below
+and those marked with that date under Runtime and under the
+statements on several integers are what is left of what it lacked.
 The user asked for the connection that is kept, by the server and
-then by the client, and for the services (2026-11-29,
-[BACKLOG.md](BACKLOG.md)); nothing of the two items
-below was asked for yet.
+then by the client, and for the services (2026-11-29), and then for
+what was left open, the wait of the poller with a limit among it
+(2026-11-30, [BACKLOG.md](BACKLOG.md)).
 
-- [ ] A wait of the poller with a limit, as an option that is off
-  unless asked for: the thread that sleeps in `epoll_wait` with no
-  limit lets its processor go idle, and the first request after that
-  pays for waking it. With a wait of 60 microseconds (`epoll_pwait2`)
-  the 99th percentile of a response went from 0.395 ms to 0.310 ms,
-  for 1.8 percent of a processor while nothing arrives. Measured on
-  the loop of the proof of concept, not on `asyncpoll`, which is to be
-  measured before anything is changed.
 - [ ] An example of such a server in `examples/` or in ail-bench,
   which times nothing over a network. The user's to decide: nothing
   of the proof of concept was to be published.

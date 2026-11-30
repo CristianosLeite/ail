@@ -89,6 +89,7 @@ const rt_epollwait 232
 const rt_epollctl 233
 const rt_accept4 288
 const rt_pipe2 293
+const rt_epollpwait2 441
 const rt_eventfd2 290
 const rt_epollcreate1 291
 const rt_waitid 247
@@ -975,6 +976,44 @@ fn rt_poll rt_ep rt_out rt_max rt_ms
 		rt_max=64
 	end
 	sys rt_epollwait rt_ep rt_e rt_max rt_ms as rt_r
+	if rt_r>64
+		ret rt_r
+	end
+	rt_i=0
+	while rt_i<rt_r
+		load4 rt_e+rt_i*12 as rt_w
+		load rt_e+rt_i*12+4 as rt_tag
+		store rt_out+rt_i*16 (rt_w&0x2019!=0)+(rt_w&28!=0)*2
+		store rt_out+rt_i*16+8 rt_tag
+		rt_i+=1
+	end
+	ret rt_r
+end
+
+# poll with the time in nanoseconds, a negative one for no limit, as
+# epoll_pwait2 of Linux 5.11 takes it; a kernel that has no such call
+# (-38) waits the milliseconds that hold the time
+fn rt_pollns rt_ep rt_out rt_max rt_ns
+	local rt_e 768
+	local rt_t 16
+	if rt_max>64
+		rt_max=64
+	end
+	rt_p=0
+	rt_ms=-1
+	ifsgt rt_ns -1
+		store rt_t rt_ns/1000000000
+		store rt_t+8 rt_ns%1000000000
+		rt_p=rt_t
+		rt_ms=(rt_ns+999999)/1000000
+	end
+	sys rt_epollpwait2 rt_ep rt_e rt_max rt_p 0 0 as rt_r
+	if rt_r==-38
+		if rt_ms>0x7fffffff
+			rt_ms=-1
+		end
+		sys rt_epollwait rt_ep rt_e rt_max rt_ms as rt_r
+	end
 	if rt_r>64
 		ret rt_r
 	end

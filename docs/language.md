@@ -260,6 +260,7 @@ Calls a service of the runtime: what a program asks of the platform it runs on, 
 | `connectu` | address and length of a path | a socket for a stream, connected to the one that listens at the path, that does not wait, or an error: -2 if nothing is at the path, -111 if nobody listens there, -11 if too many wait to be accepted; -36 and -22 as for `listenu`. It is read, written (`send`), watched and closed like a socket that `connect` connected |
 | `sendfd` | socket of the Unix domain, descriptor | 0, or an error: the descriptor is passed to the process at the other end of the socket, which takes it with `recvfd`; it stays open here. With it goes one byte that `recvfd` takes. -11 if the socket takes nothing now, -9 for a descriptor that is none, -88 for one that is no socket, -32 if the other end is closed. Linux alone |
 | `recvfd` | socket of the Unix domain | a descriptor that the other end passed with `sendfd`, or an error. It is a descriptor of this process for the same open file, socket or pipe: the place in a file and whether it waits are shared with the one that was sent, and a program that `start` starts does not get it unless it is given. -11 if there is none now, -32 if the other end is closed, -71 for bytes that came without a descriptor, of which one is taken. Linux alone |
+| `pollns` | poller, address, most events (up to 64), nanoseconds or -1 | as `poll`, with the time in nanoseconds: a wait shorter than a millisecond. Linux before 5.11 and Windows wait the whole milliseconds that hold the time |
 
 An error is a negative number, larger than -4096; [runtime.md](runtime.md) has their list. The descriptors 0, 1 and 2 are the input, the output and the error output the program was started with. A path is its bytes, with no NUL behind them.
 
@@ -1713,6 +1714,7 @@ call await g 0 as n     # the bytes read, or -62 after two seconds
 | `asyncconnectu p n` | an event whose result is a socket connected to the one that listens at that path, or the error, after which there is no socket. Such a connection is made or refused at once, so the event is done when it is returned |
 | `asyncask fd w f v` | an event whose result is what the function at the address `f` returns for `fd` and `v`: a function that asks the kernel and does not wait. While it returns -11 the event waits for the descriptor, to read if `w` is 0 and else to write, and the function is called again. For work that the library has no event for |
 | `asyncclose fd` | closes the descriptor, after ending the events that wait for it with the result -125; returns what `close` returns |
+| `asyncidle ns` | the wait for files is made of waits of `ns` nanoseconds from now on, or has no limit again with 0, as at the start: a thread that waits with no limit lets its processor go idle, and the first thing that comes pays for waking it. It costs processor time while nothing comes ([the service `pollns`](#rt)); Windows waits at least a millisecond |
 
 ```
 use "lib/async/task.aiw"

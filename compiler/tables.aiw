@@ -246,6 +246,7 @@ data 7 "listenu" 67 3 1 0
 data 8 "connectu" 68 2 1 0
 data 6 "sendfd" 69 2 1 0
 data 6 "recvfd" 70 1 1 0
+data 6 "pollns" 71 4 1 0
 data 0
 # the keyword of the row that a service written in AIL is compiled by
 data callkw "call"
