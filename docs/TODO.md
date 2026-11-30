@@ -129,3 +129,29 @@ published; the seed 7, which had the runtime in C, is not.
   a guess. Statements on several integers at an address, as `padd`
   is for doubles, wait for a program that needs a result that is a
   run of integers.
+- [ ] The least squared distance from a point to a box, of integers
+  of 16 bits (2026-11-30): one number for a point `q` and the two
+  corners `l` and `h` of a box, the sum over `n` elements of the
+  square of `l-q` where `q` is below `l` and of `q-h` where it is
+  above `h`, on the model of `ssd2`. It is the bound by which a
+  search for nearest neighbours leaves a node of a tree or a cluster
+  unread. A proof of concept of that day, in the session of aildb and
+  not kept, searched 3,000,000 vectors of 14 dimensions for the five
+  nearest through 16,384 clusters under a binary tree of boxes: the
+  bound was a loop of `load2`, comparisons and a multiplication, some
+  29 nanoseconds a box where `ssd2` took 3.4 a vector of 16, and the
+  bounds were 14.8 of the 37 microseconds of a search at the median,
+  more than the 6.6 of the vectors read (Core i7-12700H, one
+  processor, the 50,000 requests of the test of Rinha de Backend
+  2026). The same loop without a jump, `(q<l)*(l-q)+(q>h)*(q-h)`,
+  took as long. With SSE2 it is `psubusw` both ways for values
+  without a sign, an `por` and the squares of `ssd2`. To be measured
+  before it is written, as `ssd2` was.
+- [ ] `ssd2` with AVX2, sixteen elements a round, where the processor
+  has it (2026-11-30; the first item has the timing against C that is
+  owed first). In the same proof of concept the vectors read were the
+  larger part of a search at the 99th percentile, 78 of 163
+  microseconds, 21,000 to 35,000 vectors a search. A program compiled
+  for every x86-64 has SSE2 alone, so this asks how a program says
+  that it may use more, or asks the processor when it starts: not
+  decided.
