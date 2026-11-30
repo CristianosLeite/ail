@@ -2225,3 +2225,10 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   their own, and `tests/inline_fills_output` is the source of the
   review, 990,000 calls of a function of 21 system calls, which
   gets `program too big`.
+- [x] The fourth review of the pull request 50, at `bed794f` (user,
+  2026-11-30, `REVIEW.md` again), one finding of its lowest rank:
+  `language.md` said that `program too big` is for code of more than
+  128 MiB, and the compiler says it 4096 bytes before, as
+  `compiler.md` has it: 900,560 calls of the source of the third
+  review, 134,213,674 bytes, get the message. The row of the message
+  says what fits, 134,213,632 bytes before a statement.
