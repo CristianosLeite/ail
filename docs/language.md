@@ -1737,7 +1737,7 @@ call await g 0 as n     # the bytes read, or -62 after two seconds
 | `asyncconnectu p n` | an event whose result is a socket connected to the one that listens at that path, or the error, after which there is no socket. Such a connection is made or refused at once, so the event is done when it is returned |
 | `asyncask fd w f v` | an event whose result is what the function at the address `f` returns for `fd` and `v`: a function that asks the kernel and does not wait. While it returns -11 the event waits for the descriptor, to read if `w` is 0 and else to write, and the function is called again. For work that the library has no event for |
 | `asyncclose fd` | closes the descriptor, after ending the events that wait for it with the result -125; returns what `close` returns |
-| `asyncidle ns` | the wait for files is made of waits of `ns` nanoseconds from now on, or has no limit again with 0, as at the start: a thread that waits with no limit lets its processor go idle, and the first thing that comes pays for waking it. It costs processor time while nothing comes ([the service `pollns`](#rt)); Windows waits at least a millisecond |
+| `asyncidle ns` | the wait for files is made of waits of `ns` nanoseconds from now on, or has no limit again with 0, as at the start: a thread that waits with no limit lets its processor go idle, and the first thing that comes pays for waking it. A wait is shorter where a timer is due before its end, so no timer is late by it. It costs processor time while nothing comes ([the service `pollns`](#rt)); Windows waits at least a millisecond |
 
 ```
 use "lib/async/task.aiw"

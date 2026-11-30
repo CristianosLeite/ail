@@ -1008,7 +1008,15 @@ program that first needs them).
   time costs far more in that virtual machine. Nothing was measured
   on a Linux that is no virtual machine. `tests/rt_pollns`, which
   also passed under Wine and on Windows 11, and
-  `tests/async_poll_limit`.
+  `tests/async_poll_limit`. A review of 2026-11-30 found that a
+  timer was late under it: `asyncpoll` gave every wait the whole of
+  `ns`, also when less was left of the time it was called with, and
+  took the time as over after a count of waits, so with an accept
+  that waited and waits of 500 milliseconds a timer of 10 ended
+  after 501, and a platform that makes each wait a whole millisecond
+  made the time that many times as long. It now reads the clock,
+  gives a wait no more than what is left and returns when the time
+  is reached (`tests/async_poll_timer`, which failed before).
 
 ## Float literals
 

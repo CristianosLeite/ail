@@ -59,16 +59,31 @@ fn asyncpoll asyncms
 	load asyncio+32 as asyncl
 	if asyncl
 		if asyncms
-			# waits of asyncl nanoseconds, one behind the other, until
-			# something is ready or they make up the time
+			# waits of at most asyncl nanoseconds, one behind the other,
+			# until something is ready or the clock says that the time
+			# is over (asyncj, -1 for none): a wait is no longer than
+			# what is left of the time, and a wait that took longer
+			# than it was asked to is not counted as shorter
 			asyncj=-1
+			rt clock as asynct
 			if asyncms<0x80000000
-				asyncj=asyncms*1000000/asyncl+1
+				asyncj=asynct+asyncms*1000000
 			end
 			asyncn=0
-			while (asyncn==0)&(asyncj!=0)
-				rt pollns asyncep-1 asyncev 64 asyncl as asyncn
-				asyncj-=1
+			while asyncn==0
+				asynck=asyncl
+				if asyncj!=-1
+					if asynct>=asyncj
+						jmp asyncgot
+					end
+					if asyncj-asynct<asynck
+						asynck=asyncj-asynct
+					end
+				end
+				rt pollns asyncep-1 asyncev 64 asynck as asyncn
+				ifz asyncn
+					rt clock as asynct
+				end
 			end
 			jmp asyncgot
 		end
