@@ -58,6 +58,18 @@ say rt_in_executable $r
 # a run of 16 elements, and nowhere for a run of 15, which has no wide
 # round, or with the byte rt_wide set to 1, which keeps a statement to
 # its narrow form; where it has none, nowhere at all.
+# What the processor has is asked by an executable that the compiler
+# did not write, in the place the programs run in, since the file
+# /proc/cpuinfo is of the machine and a program under an emulator sees
+# another processor: WIDE_RUN names a command that runs both, such as
+# "qemu-x86_64 -cpu Nehalem". The executable is a header of ELF and
+# these instructions as GNU as writes them, and ends with the status 2
+# for AVX2 that the system keeps the registers of, else 1:
+#   mov edi, 1 ; xor eax, eax ; cpuid ; cmp eax, 7 ; jb 1f ; mov eax, 1
+#   cpuid ; and ecx, 0x18000000 ; cmp ecx, 0x18000000 ; jne 1f
+#   xor ecx, ecx ; xgetbv ; and eax, 6 ; cmp eax, 6 ; jne 1f
+#   mov eax, 7 ; xor ecx, ecx ; cpuid ; shr ebx, 5 ; and ebx, 1
+#   lea edi, [rbx + 1] ; 1: mov eax, 60 ; syscall
 r=0
 wide_at() { LC_ALL=C grep -obUaP "$2\x72.\xc5\xf9\xef\xc0\xc5\xd1\xef\xed" "$1" | cut -d: -f1; }
 wide_run() {    # <statement> <bytes of its sub, as grep reads them> <first line> <count>
@@ -68,10 +80,16 @@ wide_run() {    # <statement> <bytes of its sub, as grep reads them> <first line
     chmod +x "$tmp/w"
     # the shell that waits for it says how it ended, and nobody wants its
     # memory in a file
-    ( ulimit -c 0; "$tmp/w"; exit $? ) 2> /dev/null
+    ( ulimit -c 0; ${WIDE_RUN:-} "$tmp/w"; exit $? ) 2> /dev/null
 }
-ill=0
-grep -qw avx2 /proc/cpuinfo 2> /dev/null && ill=132
+printf '\177\105\114\106\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000\001\000\000\000\170\000\100\000\000\000\000\000\100\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\100\000\070\000\001\000\100\000\000\000\000\000\001\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\100\000\000\000\000\000\000\000\100\000\000\000\000\000\301\000\000\000\000\000\000\000\301\000\000\000\000\000\000\000\000\020\000\000\000\000\000\000\277\001\000\000\000\061\300\017\242\203\370\007\162\064\270\001\000\000\000\017\242\201\341\000\000\000\030\201\371\000\000\000\030\165\037\061\311\017\001\320\203\340\006\203\370\006\165\022\270\007\000\000\000\061\311\017\242\301\353\005\203\343\001\215\173\001\270\074\000\000\000\017\005' > "$tmp/asks"
+chmod +x "$tmp/asks"
+${WIDE_RUN:-} "$tmp/asks" 2> /dev/null
+case $? in
+2) ill=132;;
+1) ill=0;;
+*) ill=0; r=1;;
+esac
 for w in 'ssd2 a a|\x48\x83\xee\x10' 'box2 a a a|\x48\x83\xea\x10'; do
     wide_run "${w%%|*}" "${w##*|}" 'x=0' 16; [ $? -eq $ill ] || r=1
     wide_run "${w%%|*}" "${w##*|}" 'x=0' 15; [ $? -eq 0 ] || r=1
