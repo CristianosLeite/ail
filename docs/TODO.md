@@ -33,32 +33,21 @@ toolchain, the command, the compiler and the library.
 `lib/net/httpd.aiw` are written, and the version 0.1.1 of AIL is the
 first that has them ([BACKLOG.md](BACKLOG.md)).
 
-- [ ] A double written as the shortest decimal that names it, for the
-  writer of JSON.
-- [ ] Left for later: a connection that is kept, TLS and names for the
-  client; the server measured under many connections.
+- [ ] Left for later: TLS and names for the client; the server and a
+  client that keeps its connection measured under many connections.
 
 A proof of concept of 2026-11-29 was a service that answers a search
 for nearest neighbours over HTTP, two processes behind a balancer that
 passes them its connections, at 1,200 requests a second on one
 processor. It was written with `sys` throughout, 400 lines, since the
-library did not serve it; its sources were not kept. The items below
-and the two marked with that date under Runtime are what it lacked.
-Nothing of them was asked for by the user yet.
+library did not serve it; its sources were not kept. The item below
+and those marked with that date under Runtime and under the
+statements on several integers are what is left of what it lacked.
+The user asked for the connection that is kept, by the server and
+then by the client, and for the services (2026-11-29), and then for
+what was left open, the wait of the poller with a limit among it
+(2026-11-30, [BACKLOG.md](BACKLOG.md)).
 
-- [ ] A connection that is kept in `lib/net/httpd.aiw`: the server
-  writes `Connection: close` and closes after each response, and a
-  client that sends its requests over a few connections, as a
-  balancer and a load test do, cannot be served by it. This was why
-  the proof of concept had a server of its own.
-- [ ] A wait of the poller with a limit, as an option that is off
-  unless asked for: the thread that sleeps in `epoll_wait` with no
-  limit lets its processor go idle, and the first request after that
-  pays for waking it. With a wait of 60 microseconds (`epoll_pwait2`)
-  the 99th percentile of a response went from 0.395 ms to 0.310 ms,
-  for 1.8 percent of a processor while nothing arrives. Measured on
-  the loop of the proof of concept, not on `asyncpoll`, which is to be
-  measured before anything is changed.
 - [ ] An example of such a server in `examples/` or in ail-bench,
   which times nothing over a network. The user's to decide: nothing
   of the proof of concept was to be published.
@@ -94,10 +83,9 @@ published; the seed 7, which had the runtime in C, is not.
   program, then the test suite. Windows is done as far as Wine shows
   ([BACKLOG.md](BACKLOG.md)): its compiler, its fixed point, every
   service, 579 tests, and on Windows 11 itself, where `tests/win.sh`
-  passed with 607 tests on 2026-11-27 ([BACKLOG.md](BACKLOG.md)). Left
-  there: what the tests of faults are to expect, the six services of
-  2026-11-27 and the five of 2026-11-28 under Wine, and the command
-  `ail`, which builds and tests a package for Windows from Linux
+  passed with 607 tests on 2026-11-27 ([BACKLOG.md](BACKLOG.md)), and
+  under Wine 10.0 with every service on 2026-11-29. Left there: what
+  the tests of faults are to expect, and the command `ail`, which builds and tests a package for Windows from Linux
   since 2026-11-28 (`--target`, [cli.md](cli.md)) and runs on
   Windows itself since the same day ([BACKLOG.md](BACKLOG.md)); its
   tests there are one check of `tests/win.sh`, where `tests/cli.sh`
@@ -119,42 +107,25 @@ published; the seed 7, which had the runtime in C, is not.
 - [ ] The gaps to C closed, each change measured first. Known: every
   executable has all of the runtime, 17.8 KiB, where it could have the
   functions it reaches; a service compiled in place moves its values
-  through the variables of its function; a division by a constant is a
-  division where C multiplies (`allocs` lost 13% to that before its
-  sizes were a mask).
-- [ ] The tests that take an error for a descriptor: `(fd>2)` is true
-  of an error, since a comparison knows no sign, and in places it is
-  the only word of a test on an open (a review of `99c2a6a`, user,
-  2026-11-28, which asked for them to be looked through apart from
-  `tests/win/private.aiw`, where every descriptor is bounded now).
-- [ ] Services the proof of concept of 2026-11-29 asked the kernel
-  for by number, which a program for Windows cannot: a file mapped
-  into memory (`lseek` and `mmap`; aildb maps its snapshots the same
-  way), a socket of the Unix domain that listens and one that
-  connects, a descriptor passed to another process (`sendmsg` and
-  `recvmsg` with `SCM_RIGHTS`), and an option of a socket
-  (`setsockopt`, for `TCP_NODELAY` and `SO_REUSEADDR`). The mapping is
-  the first, since two projects need it.
-- [ ] The names `epoll_create1`, `epoll_ctl`, `epoll_wait`,
-  `epoll_pwait2`, `accept4`, `sendmsg`, `recvmsg` and `setsockopt` in
-  `sysnames`, which a source writes as 291, 233, 232, 441, 288, 46, 47
-  and 54 now (2026-11-29). Each goes into the list of
-  `tests/tables.sh` and the table of `docs/language.md`.
+  through the variables of its function. A division by a number that
+  is written is a multiplication since 2026-11-30
+  ([BACKLOG.md](BACKLOG.md)); a signed one (`sdiv`, `smod`) and one
+  in a line that has a string are divisions still.
+- [ ] What the services of 2026-11-29 left (`sockopt`, `listenu`,
+  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): a
+  descriptor passed to another process is of Linux alone, and what
+  Windows has for it (`WSADuplicateSocket`, `DuplicateHandle`) wants
+  the number of the other process.
 
 ## Statements on several integers
 
-- [ ] A sum of squared differences of integers of 16 bits, as `fdot4`
-  is for binary32, or statements on several integers at an address as
-  `padd` and `pmadd` are for doubles (2026-11-29). The search of the
-  proof of concept compared one coordinate after the other, where the
-  programs it was measured against use AVX2, and its 99th percentile
-  stayed 10 percent above the best of them (0.310 against 0.280 ms).
-  That the difference is the search is a guess: the time of the
-  search alone is to be measured against a C program first.
-
-## Messages of the compiler
-
-- [ ] `duplicate name` for a variable of the top level that has the
-  name of a `data` or a `buf` declared later says the name and the
-  line of the second alone (2026-11-29). The line of the first would
-  say what to rename.
+- [ ] `ssd2` against a C program, and with AVX2 (2026-11-30). The
+  statement ([BACKLOG.md](BACKLOG.md)) takes eight integers a round
+  with SSE2 and was timed against a loop in AIL alone, 3.5 to 4 times
+  as fast; the programs the proof of concept was measured against
+  take sixteen with AVX2. The search of the proof of concept is to be
+  timed with it, against a C program, before more is written: that
+  its 99th percentile (0.310 against 0.280 ms) is the search is still
+  a guess. Statements on several integers at an address, as `padd`
+  is for doubles, wait for a program that needs a result that is a
+  run of integers.

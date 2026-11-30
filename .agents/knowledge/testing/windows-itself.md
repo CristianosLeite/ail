@@ -61,3 +61,6 @@ and 607 tests, with the tree on NTFS.
 - An older Windows. Build 26300 lets a mapped file be removed and
   replaced by a rename; `docs/runtime.md` says so with that build.
 - The tests of faults (`tests/win.skip`) are left out as before.
+- `tests/wine.skip` names what passes here and not under Wine; it is
+  read only where `uname -s` says Linux, so on Windows itself those
+  tests run.

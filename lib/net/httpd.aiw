@@ -12,8 +12,9 @@
 #     await httpdserve l f 0
 #
 # httpdserve is an async function that accepts the connections of the
-# listening socket and, for each, reads one request, calls the handler
-# and writes its response. The handler is an async function of two
+# listening socket and, for each, reads a request, calls the handler
+# and writes its response, one request after the other while the
+# connection is kept. The handler is an async function of two
 # values: the value the program gave httpdserve, and the request, 136
 # bytes that are good until the handler is done:
 #
@@ -29,6 +30,8 @@
 #      88  a bytes buffer, empty, to which the handler adds the body of
 #          the response
 #     112  written by the server: the descriptor of the connection
+#     120  0; a handler that stores another number has the connection
+#          closed after its response
 #
 # What the handler returns is not looked at, but for -125, which is what
 # a task that was cancelled while it waited returns: the connection is
@@ -42,8 +45,18 @@
 # for an expectation other than "100-continue", which it answers with
 # "100 Continue" before it reads the body,
 # and nothing for a connection that ends or sends nothing for 30
-# seconds. It writes Content-Length and "Connection: close" and closes
-# the connection after each response: one request a connection, no TLS.
+# seconds. It writes Content-Length with every response that has one.
+#
+# A connection is kept after a response, for the next request of the
+# client, which may have been read already behind the one before it:
+# the client of HTTP/1.1 need not ask for that, the one of HTTP/1.0 asks
+# with "Connection: keep-alive" and is told the same. It is closed, and
+# the response says "Connection: close", when the request says so, when
+# it is HTTP/1.0 and asks for nothing, when the handler stores a number
+# at 120 of the request, and after every response the server answers
+# itself, since what follows a request it could not read is not known
+# to be one. A connection that is kept and sends nothing for 30 seconds
+# is closed like one that never sent. No TLS.
 #
 # httpdserve ends, with the error of the accept, when the listening
 # socket is closed (asyncclose) or it is cancelled, and with -12 when
@@ -96,11 +109,13 @@ end
 
 # One connection, the descriptor httpdc: a request is read, the handler
 # httpdf is called with httpdx and the request, and the response is
-# written. The result is the status that was sent, or 0 if none was.
+# written, and so on while the connection is kept. The result is the
+# status that was sent last, or 0 if the last was not sent.
 async fn httpdconn httpdc httpdf httpdx
 	local httpdq 136
 	local httpdb 24
 	local httpdw 24
+	local httpdz 8
 	store httpdb 0
 	store httpdb+8 0
 	store httpdb+16 0
@@ -114,6 +129,10 @@ async fn httpdconn httpdc httpdf httpdx
 	end
 	store httpdq+112 httpdc
 	httpdv=0
+	# httpdo: the connection is kept after the response; httpdu: the
+	# request is HTTP/1.0, whose client is told that it is kept
+	httpdo=0
+	httpdu=0
 	label head
 	load httpdb as httpdp
 	load httpdb+8 as httpdn
@@ -172,6 +191,7 @@ async fn httpdconn httpdc httpdf httpdx
 		if httpdk-48>9
 			httpdr=0
 		end
+		httpdu=httpdk==48
 	end
 	ifz httpdr
 		httpdv=400
@@ -204,7 +224,7 @@ async fn httpdconn httpdc httpdf httpdx
 			jmp close
 		end
 	end
-	call httpbody httpdc httpdb httpdwait httpdmost+httpdh 0 as httpdt
+	call httprest httpdc httpdb httpdwait httpdmost+httpdh 0 httpdz as httpdt
 	httpdr=0-12
 	if httpdt
 		await httpdt as httpdr
@@ -220,9 +240,21 @@ async fn httpdconn httpdc httpdf httpdx
 		end
 		jmp close
 	end
-	# the bytes may have moved while the body was read
+	# the bytes may have moved while the body was read; the request ends
+	# at httpdn, and what was read behind it is the next
 	load httpdb as httpdp
-	load httpdb+8 as httpdn
+	load httpdz as httpdn
+	# kept unless the request says otherwise: "close" closes, and
+	# HTTP/1.0 is kept only for "keep-alive", in any line Connection
+	httpdo=httpdu==0
+	call httphas httpdp httpdh "connection" "close" as httpdr
+	if httpdr
+		httpdo=0
+	else
+		if httpdu
+			call httphas httpdp httpdh "connection" "keep-alive" as httpdo
+		end
+	end
 	store httpdq httpdp
 	store httpdq+8 httpdi
 	store httpdq+16 httpdp+httpdi+1
@@ -239,6 +271,7 @@ async fn httpdconn httpdc httpdf httpdx
 		store httpdq+72 0
 		store httpdq+80 0
 		httpdv=500
+		httpdo=0
 		jmp answer
 	end
 	await httpdt as httpdr
@@ -247,6 +280,10 @@ async fn httpdconn httpdc httpdf httpdx
 		jmp close
 	end
 	load httpdq+64 as httpdv
+	load httpdq+120 as httpdr
+	if httpdr
+		httpdo=0
+	end
 	label answer
 	# Room for the whole response first, so that no line of it can be
 	# left out for want of memory while a later one is added.
@@ -278,7 +315,14 @@ async fn httpdconn httpdc httpdf httpdx
 		call byadd httpdw "\x0d\nContent-Length: "
 		call byaddn httpdw httpdn
 	end
-	call byadd httpdw "\x0d\nConnection: close\x0d\n\x0d\n"
+	ifz httpdo
+		call byadd httpdw "\x0d\nConnection: close"
+	else
+		if httpdu
+			call byadd httpdw "\x0d\nConnection: keep-alive"
+		end
+	end
+	call byadd httpdw "\x0d\n\x0d\n"
 	ifz httpde
 		call byadd httpdw httpdp httpdn
 	end
@@ -294,6 +338,25 @@ async fn httpdconn httpdc httpdf httpdx
 	end
 	ifslt httpdr 0
 		httpdv=0
+		jmp close
+	end
+	if httpdo
+		# The next request: what was read behind this one goes to the
+		# start of the buffer, and the request and the buffer of the
+		# response are what they were for the first.
+		load httpdz as httpdn
+		call httppack httpdb 0 httpdn
+		call bycut httpdw 0
+		call bycut httpdq+88 0
+		httpdi=0
+		while httpdi<88
+			store httpdq+httpdi 0
+			httpdi+=8
+		end
+		store httpdq+120 0
+		httpdo=0
+		httpdu=0
+		jmp head
 	end
 	label close
 	call asyncclose httpdc

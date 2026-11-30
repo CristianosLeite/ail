@@ -9,4 +9,4 @@ rt close g
 rt chmod 200 420 as b
 rt unlink "build/tests/rt_chmod.f" as u
 rt write 1 "mode\n"
-rt exit (a==0)+(g>2)*2+(b==-9)*4+(u==0)*8
+rt exit (a==0)+((g>2)&(g<4096))*2+(b==-9)*4+(u==0)*8

@@ -63,6 +63,7 @@ data 5 "pmadd" 3 2 0 24 102 15 16 7 102 15 16 14 102 15 89 193 102 15 16 8 102 1
 data 4 "fsum" 4 1 0 27 102 72 15 110 192 72 133 246 116 12 242 15 88 7 72 1 215 72 255 206 117 244 102 72 15 126 192
 data 4 "fdot" 4 1 0 40 102 72 15 110 192 72 133 210 116 25 242 15 16 15 242 15 89 14 242 15 88 193 72 131 199 8 72 131 198 8 72 255 202 117 231 102 72 15 126 192
 data 5 "fdot4" 4 1 0 44 102 72 15 110 192 72 133 210 116 29 243 15 16 15 243 15 90 201 242 15 89 14 242 15 88 193 72 131 199 4 72 131 198 8 72 255 202 117 227 102 72 15 126 192
+data 4 "ssd2" 3 1 0 177 102 15 239 192 102 15 239 237 72 131 238 8 114 102 243 15 111 8 243 15 111 23 102 15 111 217 102 15 238 218 102 15 234 202 102 15 249 217 102 15 111 203 102 15 213 203 102 15 228 219 102 15 111 209 102 15 97 203 102 15 105 211 102 15 111 217 102 15 98 205 102 15 106 221 102 15 212 193 102 15 212 195 102 15 111 218 102 15 98 213 102 15 106 221 102 15 212 194 102 15 212 195 72 131 192 16 72 131 199 16 72 131 238 8 115 154 72 131 198 8 116 37 72 15 191 16 72 15 191 15 72 41 202 72 15 175 210 102 72 15 110 202 102 15 212 193 72 131 192 2 72 131 199 2 72 255 206 117 219 102 15 111 200 102 15 115 217 8 102 15 212 193 102 72 15 126 192
 data 4 "xadd" 2 129 0 8 240 72 15 193 56 72 137 248
 data 3 "cas" 3 129 0 17 72 137 193 72 137 248 240 72 15 177 49 15 148 192 15 182 192
 data 2 "at" 4 1 1 17 72 1 242 114 10 72 57 250 119 5 72 1 240 235 2 15 11
@@ -141,8 +142,11 @@ data 6 "getpid" 39 0
 data 6 "socket" 41 0
 data 7 "connect" 42 0
 data 6 "accept" 43 0
+data 7 "sendmsg" 46 0
+data 7 "recvmsg" 47 0
 data 4 "bind" 49 0
 data 6 "listen" 50 0
+data 10 "setsockopt" 54 0
 data 5 "clone" 56 0
 data 4 "fork" 57 0
 data 6 "execve" 59 0
@@ -160,8 +164,13 @@ data 5 "futex" 202 0
 data 17 "sched_getaffinity" 204 0
 data 13 "clock_gettime" 228 0
 data 10 "exit_group" 231 0
+data 10 "epoll_wait" 232 0
+data 9 "epoll_ctl" 233 0
 data 6 "openat" 1 1
+data 7 "accept4" 32 1
+data 13 "epoll_create1" 35 1
 data 9 "getrandom" 62 1
+data 12 "epoll_pwait2" 185 1
 data 0
 # the services of the runtime that rt names: name length, name, its
 # number, how many values it takes, how many results it gives, and what
@@ -233,6 +242,12 @@ data 6 "fdpath" 62 3 1 0
 data 6 "lockfd" 63 1 1 0
 data 6 "access" 64 3 1 0
 data 4 "temp" 65 0 1 3
+data 7 "sockopt" 66 3 1 0
+data 7 "listenu" 67 3 1 0
+data 8 "connectu" 68 2 1 0
+data 6 "sendfd" 69 2 1 0
+data 6 "recvfd" 70 1 1 0
+data 6 "pollns" 71 4 1 0
 data 0
 # the keyword of the row that a service written in AIL is compiled by
 data callkw "call"

@@ -72,7 +72,7 @@ Everything else is a function:
 |---|---|
 | `err`, `estmt`, `eplace`, ..., `erd`, `ewr` | one function per message: set the name or drop the place if the message wants that, and call `die`; a function cannot jump out, so every error is a call that does not return |
 | `die`, `ew` | print the line of an error from `epos`, `curunit` and the name in `ename`, and exit |
-| `ok`, `no`, `nodup` | syntax error unless a value is not zero, or is zero; duplicate name unless a lookup found nothing |
+| `ok`, `no`, `nodup`, `nodupat` | syntax error unless a value is not zero, or is zero; duplicate name unless a lookup found nothing, the second with the entry that was found, whose name is where the first is (`efirst`, which `die` prints as `, first at <place>` through `eunit` and `ewpos`, the functions that find the unit of an address and print its place) |
 | `pk`, `adv` | the byte at the input cursor, or 256 at the end of the input; advance the cursor |
 | `ochk` | report `program too big` unless the output buffer has room for what is emitted before the next check |
 | `low`, `dig`, `blank` | character classes |
@@ -205,6 +205,7 @@ That is the general way, and what the table below shows. The statements that onl
 | `fsum` | `movq xmm0, rax` / `test rsi, rsi` / `jz` over / `addsd xmm0, [rdi]` / `add rdi, rdx` / `dec rsi` / `jnz` back / `movq rax, xmm0` |
 | `fdot` | the same around `movsd xmm1, [rdi]` / `mulsd xmm1, [rsi]` / `addsd xmm0, xmm1`, both addresses stepped by 8, the count in `rdx` |
 | `fdot4` | the loop of `fdot` with `movss xmm1, [rdi]` / `cvtss2sd xmm1, xmm1` for the load, the first address stepped by 4. Not `cvtss2sd xmm1, [rdi]`: that form keeps the high half of `xmm1`, so every round would wait for the product of the one before |
+| `ssd2` | `pxor xmm0, xmm0` / `pxor xmm5, xmm5` / `sub rsi, 8` / `jb` to the second loop; the first, for 16 bytes of each run: `movdqu` into `xmm1` and `xmm2`, the larger of each two words less the smaller (`pmaxsw`, `pminsw`, `psubw`), which is the difference without its sign and fits 16 bits for every two values; `pmullw` and `pmulhuw` of it with itself, the low and high halves of the squares, put together as 32 bits by `punpcklwd` and `punpckhwd`; each four of those made 64 bits with the zeros of `xmm5` (`punpckldq`, `punpckhdq`) and added to the two sums of `xmm0` by `paddq`; `add rax, 16` / `add rdi, 16` / `sub rsi, 8` / `jae` back. The second, for what is left: `movsx rdx, word [rax]` / `movsx rcx, word [rdi]` / `sub` / `imul rdx, rdx` / `movq xmm1, rdx` / `paddq xmm0, xmm1`. Last the two sums are added (`psrldq` by 8, `paddq`) and `movq rax, xmm0`. Only `xmm0` to `xmm5`, which a function of Windows need not keep, and nothing later than SSE2 |
 | `xadd` | `lock xadd [rax], rdi` / `mov rax, rdi` |
 | `zero` | `mov rcx, rdi` / `mov rdi, rax` / `xor eax, eax` / `rep stosb` |
 | `ccall` | no row of `optab`: `next` (`ccdef`) takes the row `tccrow` of the target file, three operands and the code that passes the values at an address as C does and calls |
@@ -322,7 +323,7 @@ Registers come from `xfree`, a set of the scratch registers that hold no value o
 | `+ - & ^ \|` | `xarith` | `op reg, reg`, `op reg, imm` (83 with one byte, 81 with four, the form without ModRM for `rax`), `op reg, [mem]` |
 | `*` | `xarith` | `imul reg, reg`, `imul reg, [mem]`, `imul reg, reg, imm`; a variable in a register times a number is that last form into a new register (`xmuli`), and times 3, 5 or 9 it is `lea reg, [v+v*2]` (or 4, 8), whose displacement is the number that the next operator adds to the product or takes from it: `xgen` gives `xmuli` its place in the list (`xgi`, `xgh`) and skips the two nodes it took along (`xgskip`), so `x=x*3+1` is one instruction |
 | `<< >>` | `xshift` | by a number `shl reg, imm8` (`D1` for 1, nothing for 0), else the count goes to `rcx` and `shl reg, cl` |
-| `/ %` | `xdiv` | by a power of two `shr reg, n` or `and reg, n-1`; else the left operand goes to `rax` (`xtake` moves a waiting value out of it), `xor edx, edx`, `div reg` or `div [mem]`, and for `%` `mov rax, rdx` |
+| `/ %` | `xdiv` | by a power of two `shr reg, n` or `and reg, n-1`; by another number of 3 or more and below 2^62 (for `%` below 2^31) a multiplication, `xdivc`: the left operand in `rax`, `mov rdx, m` and `mul rdx`, whose high half is shifted right by `s`, with `m` the 2^(64+s) divided by the number and rounded up for the least `s` that makes it exact for every value (`xmagic` divides); where there is none below the bits of the number (7, 1000), the low 64 bits of the `m` of 65 and `sub`, `shr 1`, `add`, `shr` on a copy of the value; the remainder is the value less `imul` of the quotient. Else the left operand goes to `rax` (`xtake` moves a waiting value out of it), `xor edx, edx`, `div reg` or `div [mem]`, and for `%` `mov rax, rdx` |
 | comparisons | `xcmpv` | `cmp` (`xcmp`: the left operand in the register of its variable, or loaded), then `setcc` and `movzx` on a register that an operand had for itself, or a new one |
 
 A number that does not fit 32 bits is loaded into a register first. The encodings are the shortest ones, those an assembler writes, so the cases of `tests/insn.cases` can be written as instructions. With `x` in `rbx`, `x=(x^x>>13)*1664525+1013904223` is
@@ -513,7 +514,7 @@ For two keys with the same name, a different kind or scope always gives a differ
 
 ## Errors
 
-Every error ends the compiler through `die`, which writes one line to stderr in pieces: `ailc: `, the place, the message, the name, a line end.
+Every error ends the compiler through `die`, which writes one line to stderr in pieces: `ailc: `, the place, the message, the name, a line end; behind the name of a `duplicate name` whose first is a variable or a global name, `, first at ` and the place of the first.
 
 - **Message.** Each has a function of three lines (`err`, `estmt`, `eplace`, ...) that sets the name at fault in `ename` and `enamel` if the message has one, sets `epos` to -1 if it has no place, and calls `die` with the text and the exit status, 1, or 2 for `read error`, `write error` and `no memory`. A function cannot jump out, so every error is a call that does not return.
 - **Place.** `epos` says where: 0 means the input cursor, which is where parsing stopped, in the unit `curunit`; -1 means nowhere; any other value is an address in the source. The routines that run after a line was parsed set it from the name in the entry they work on: `resolve` for an undefined label, the loops of `fin` for calls and names, and for the access checks the position that `memchk` stored in the entry. For such an address `die` finds the unit whose bytes hold it (`mainend`, `ustart`, `uendp`).

@@ -25,7 +25,7 @@ load st as kind
 rt openat l "f" 0 0 as f
 rt read f b 512 as k
 rt close f as c
-x=(d>2)&(s>2)&(w==3)&(l>2)&(r==0)&(kind==2)&(f>2)&(k==3)&(c==0)
+x=((d>2)&(d<4096))&((s>2)&(s<4096))&(w==3)&((l>2)&(l<4096))&(r==0)&(kind==2)&((f>2)&(f<4096))&(k==3)&(c==0)
 rt names l b 512 as e1
 rt close l
 rt openat d "new" 0x210040 493 as m
@@ -36,7 +36,7 @@ rt close g as c
 rt names m b 512 as e2
 rt openat d "new" 0x210040 493 as m2
 rt close m2 as c2
-x+=((m>2)&(r==0)&(kind==2)&(g>2)&(c==0)&(m2>2)&(c2==0))*2
+x+=(((m>2)&(m<4096))&(r==0)&(kind==2)&((g>2)&(g<4096))&(c==0)&((m2>2)&(m2<4096))&(c2==0))*2
 x+=((e1==-9)&(e2==-9))*4
 rt close m
 rt openat d "none" 0x200000 0 as e1
@@ -49,7 +49,7 @@ rt read l b 512 as e1
 rt lockfd l as e2
 rt openat l "x" 0 0 as e3
 rt close l as c
-x+=((l>2)&(e1==-9)&(e2==-9)&(e3==-20)&(c==0))*16
+x+=(((l>2)&(l<4096))&(e1==-9)&(e2==-9)&(e3==-20)&(c==0))*16
 rt close s
 rt close d
 rt unlink "build/tests/rt_openat_look.d/sub/f" as u1

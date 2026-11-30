@@ -1,0 +1,27 @@
+# the names of epoll: a pipe that has a byte is ready to be read, and
+# the event says which descriptor it was
+buf fds 8
+buf ev 16
+buf got 16
+sys pipe fds as r
+jnz r bad
+load4 fds as a
+load4 fds+4 as b
+sys epoll_create1 0 as e
+jslt e 0 bad
+store4 ev 1
+store ev+4 a
+sys epoll_ctl e 1 a ev as r
+jnz r bad
+sys epoll_wait e got 1 0 as n
+jnz n bad
+sys write b "x" as w
+jne w 1 bad
+sys epoll_wait e got 1 0 as n
+jne n 1 bad
+load4 got+4 as d
+jne d a bad
+sys write 1 "ok\n"
+sys exit 0
+label bad
+sys exit 9

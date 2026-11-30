@@ -16,7 +16,7 @@ rt lockfd f as l
 rt openat d "lock" 0x800002 0 as g
 rt lockfd g as l2
 rt close g as c
-x=(d>2)&(f>2)&(l==0)&(g>2)&(l2==-11)&(c==0)
+x=((d>2)&(d<4096))&((f>2)&(f<4096))&(l==0)&((g>2)&(g<4096))&(l2==-11)&(c==0)
 rt platform as p
 kept=1
 if p==2

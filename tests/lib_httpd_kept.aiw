@@ -1,0 +1,137 @@
+# a connection that the server of lib/net/httpd.aiw keeps: a second
+# request on it after the first was answered, requests written at once
+# and read behind one another, behind a body and behind chunks, and
+# what closes it: the request, HTTP/1.0 that asks for nothing, the
+# handler, a request the server answers itself.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+use "lib/net/http.aiw"
+use "lib/net/httpd.aiw"
+buf b 24
+var port
+fn texteq p n q m
+	if n!=m
+		ret 0
+	end
+	i=0
+	while i<n
+		loadb p+i as c
+		loadb q+i as d
+		if c!=d
+			ret 0
+		end
+		i+=1
+	end
+	ret 1
+end
+# the handler: the method, the target and the body; /bye closes
+async fn handle x r
+	load r as p
+	load r+8 as n
+	call byadd r+88 p n
+	call byaddb r+88 32
+	load r+16 as p
+	load r+24 as n
+	call byadd r+88 p n
+	call texteq p n "/bye" as bye
+	if bye
+		store r+120 1
+	end
+	load r+48 as p
+	load r+56 as n
+	call byadd r+88 " ["
+	call byadd r+88 p n
+	call byadd r+88 "]\n"
+	ret 0
+end
+# read one response from the connection c, its head and the body its
+# length says, and print it: 1, or 0 if the connection ended
+fn one c
+	call bycut b 0
+	label more
+	load b as x
+	load b+8 as y
+	call httphead x y as h
+	ifz h
+		call httpmore c b 2000 as t
+		await t as r
+		ifsgt r 0
+			jmp more
+		end
+		call print "no response: "
+		call putn r==0
+		call print "\n"
+		ret 0
+	end
+	call httpbody c b 2000 65536 0 as t
+	await t as r
+	load b as x
+	load b+8 as y
+	call print x y
+	ret 1
+end
+# send the n bytes at p as they are and print what comes back, up to
+# the end of the connection
+fn raw tp tn p n
+	call print "# "
+	call print tp tn
+	call print "\n"
+	call asyncconnect 0x7f000001 port as h
+	await h as c
+	call asyncwriteall c p n as h
+	await h as r
+	call bycut b 0
+	label more
+	call httpmore c b 2000 as h
+	await h as r
+	ifsgt r 0
+		jmp more
+	end
+	call asyncclose c
+	load b as x
+	load b+8 as y
+	call print x y
+	call print "the end: "
+	call putn r==0
+	call print "\n"
+end
+call asynclisten 0x7f000001 0 as l
+call asyncport l as port
+ref handle as f
+call httpdserve l f 0 as sv
+call print "# three requests, each sent when the one before was answered\n"
+call asyncconnect 0x7f000001 port as h
+await h as c
+call asyncwriteall c "GET /1 HTTP/1.1\x0d\n\x0d\n" as h
+await h as r
+call one c
+call asyncwriteall c "POST /2 HTTP/1.1\x0d\nContent-Length: 3\x0d\n\x0d\nabc" as h
+await h as r
+call one c
+call asyncwriteall c "GET /3 HTTP/1.1\x0d\nConnection: close\x0d\n\x0d\n" as h
+await h as r
+call one c
+call one c
+call asyncclose c
+call raw "two requests written at once" "GET /a HTTP/1.1\x0d\n\x0d\nGET /b HTTP/1.1\x0d\nConnection: close\x0d\n\x0d\n"
+call raw "a request behind a body" "POST /a HTTP/1.1\x0d\nContent-Length: 5\x0d\n\x0d\nhelloGET /b HTTP/1.1\x0d\nconnection: Close\x0d\n\x0d\n"
+call raw "a request behind chunks and a trailer" "POST /a HTTP/1.1\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n3\x0d\nabc\x0d\n2\x0d\nde\x0d\n0\x0d\nX: y\x0d\n\x0d\nGET /b HTTP/1.1\x0d\nConnection: close\x0d\n\x0d\n"
+call raw "close among other words" "GET /a HTTP/1.1\x0d\nConnection: TE, close\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "close in a second line Connection" "GET /a HTTP/1.1\x0d\nConnection: TE\x0d\nX: y\x0d\nConnection: close\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "HTTP/1.0 that asks to be kept in a second line" "GET /a HTTP/1.0\x0d\nConnection:\x0d\nConnection: keep-alive\x0d\n\x0d\nGET /b HTTP/1.0\x0d\n\x0d\n"
+call raw "HTTP/1.0 that asks to be kept, then one that does not" "GET /a HTTP/1.0\x0d\nConnection: keep-alive\x0d\n\x0d\nGET /b HTTP/1.0\x0d\n\x0d\nGET /c HTTP/1.0\x0d\n\x0d\n"
+call raw "a handler that closes" "GET /bye HTTP/1.1\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "a request that is none, behind one that is" "GET /a HTTP/1.1\x0d\n\x0d\nhello\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "a HEAD and a 1.1 behind it" "HEAD /a HTTP/1.1\x0d\n\x0d\nGET /b HTTP/1.1\x0d\nConnection: close\x0d\n\x0d\n"
+call asyncclose l
+await sv as r
+call print "the server ended with -"
+call putn 0-r
+call print "\n"
+call asyncrun as left
+call print "tasks that are not done: "
+call putn left
+call print "\n"

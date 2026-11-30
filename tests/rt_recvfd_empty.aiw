@@ -1,0 +1,90 @@
+# a message without a byte, which a socket of single messages takes:
+# recvfd refuses one with a descriptor beside it and leaves that
+# descriptor closed, refuses one with nothing beside it, and still says
+# of a stream whose other end is closed that it is. A sequenced packet
+# socket is refused before either operation changes its queue, and so
+# is a socket of UDP, which has the type of one of single messages.
+buf m 56
+buf sa 16
+buf io 8
+buf u 16
+buf by 8
+buf cm 32
+buf p 16
+buf q 16
+# the two lowest free descriptors, by dup, as one number
+fn free
+	sys 32 0 as d
+	sys 32 0 as e
+	sys close d
+	sys close e
+	ret d<<16|e
+end
+# a pair of sockets of the Unix domain for single messages
+sys 53 1 2 0 p as sp
+load4 p as a
+load4 p+4 as b
+call free as f0
+store m+32 cm
+store cm 20
+store4 cm+8 1
+store4 cm+12 1
+store4 cm+16 a
+store m+40 24
+sys sendmsg a m 0 as s1
+rt recvfd b as r1
+call free as f1
+store m+32 0
+store m+40 0
+sys sendmsg a m 0 as s2
+rt recvfd b as r2
+# a pair for a stream, one end closed
+sys 53 1 1 0 q as sq
+load4 q as c
+load4 q+4 as d
+sys close c as c0
+rt recvfd d as r3
+# Reject sequenced packets before sending or consuming a message.
+sys 53 1 0x805 0 u as ss
+load4 u as g
+load4 u+4 as h
+rt sendfd g a as s3
+storeb by 65
+sys write g by 1 as s4
+rt recvfd h as r4
+storeb by 0
+sys read h by 1 as n
+loadb by as ch
+sys read h by 1 as more
+# a socket of UDP that does not wait, connected to itself
+sys 41 2 0x802 0 as t
+store2 sa 2
+store4 sa+4 0x0100007f
+sys 49 t sa 16 as bi
+store4 io 16
+sys 51 t sa io as gn
+sys 42 t sa 16 as cn
+storeb by 66
+sys write t by 1 as w5
+rt sendfd t a as s5
+rt recvfd t as r5
+storeb by 0
+sys read t by 1 as n2
+loadb by as ch2
+sys read t by 1 as more2
+sys close t as c6
+rt sendfd -1 a as badsend
+rt recvfd -1 as badrecv
+x=(sp==0)&(s1==0)&(r1==-71)&(f1==f0)
+x+=((ss==0)&(s3==-95)&(s4==1)&(r4==-95)&(n==1)&(ch==65)&(more==-11))*16
+x+=((badsend==-9)&(badrecv==-9))*32
+x+=((t>2)&(t<4096)&(bi==0)&(gn==0)&(cn==0)&(w5==1)&(s5==-95)&(r5==-95))*64
+x+=((n2==1)&(ch2==66)&(more2==-11)&(c6==0))*128
+x+=((s2==0)&(r2==-71))*2
+x+=((sq==0)&(c0==0)&(r3==-32))*4
+sys close a as c1
+sys close b as c2
+sys close d as c3
+sys close g as c4
+sys close h as c5
+rt exit x+((c1==0)&(c2==0)&(c3==0)&(c4==0)&(c5==0))*8

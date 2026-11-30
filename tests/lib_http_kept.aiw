@@ -1,0 +1,180 @@
+# the client with a connection that is kept: requests that follow each
+# other go over one connection, also after a body in chunks, the
+# response to a HEAD and a 204; a response that says "close", in its
+# one line Connection or in the second of two, one of
+# HTTP/1.0, one with bytes behind its body and one whose body ends with
+# the connection leave none, and a connection that the server closed
+# after its response is found closed before the next request is sent.
+# The server answers with the number of the connection, that of the
+# request on it, and "k" unless the request said "close".
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+use "lib/net/http.aiw"
+buf q 128
+buf b 24
+var conns
+# one connection: the byte behind the first "/" of a request says what
+# is answered
+async fn conn c id
+	local w 24
+	local rb 2048
+	local bd 8
+	store w 0
+	store w+8 0
+	store w+16 0
+	r=0
+	label next
+	await asyncread c rb 2048 as n
+	ifsgt n 0
+		r+=1
+		call httphead rb n as h
+		i=0
+		label slash
+		loadb rb+i as t
+		i+=1
+		if t!=47
+			jmp slash
+		end
+		loadb rb+i as t
+		call httpfield rb h "connection" as fa fl
+		k=107
+		if fl
+			call httpword fa fl "close" as cl
+			if cl
+				k=45
+			end
+		end
+		storeb bd 99
+		storeb bd+1 48+id
+		storeb bd+2 114
+		storeb bd+3 48+r
+		storeb bd+4 k
+		call bycut w 0
+		if t==110
+			call byadd w "HTTP/1.1 204 No Content\x0d\n\x0d\n"
+		end
+		if t==99
+			call byadd w "HTTP/1.1 200 OK\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n5\x0d\n"
+			call byadd w bd 5
+			call byadd w "\x0d\n0\x0d\n\x0d\n"
+		end
+		if t==102
+			call byadd w "HTTP/1.0 200 OK\x0d\n\x0d\n"
+			call byadd w bd 5
+		end
+		if t==111
+			call byadd w "HTTP/1.0 200 OK\x0d\nContent-Length: 5\x0d\n\x0d\n"
+			call byadd w bd 5
+		end
+		if (t==97)|(t==120)|(t==100)|(t==101)|(t==104)|(t==109)
+			call byadd w "HTTP/1.1 200 OK\x0d\nContent-Length: 5\x0d\n"
+			if t==120
+				call byadd w "Connection: close\x0d\n"
+			end
+			if t==109
+				call byadd w "Connection: x\x0d\nServer: s\x0d\nConnection: y, close\x0d\n"
+			end
+			call byadd w "\x0d\n"
+			if t!=104
+				call byadd w bd 5
+			end
+			if t==101
+				call byadd w "zz"
+			end
+		end
+		load w as p
+		load w+8 as m
+		await asyncwriteall c p m as x
+		if (t!=120)&(t!=100)&(t!=102)&(t!=109)
+			jmp next
+		end
+	end
+	call byfree w
+	call asyncclose c
+	ret 0
+end
+async fn serve l
+	label again
+	await asyncaccept l as c
+	ifslt c 0
+		ret 0
+	end
+	conns+=1
+	call conn c conns as h
+	call asyncdetach h
+	jmp again
+end
+# send the request of q with a method and a target, and print the
+# status, the body and whether a connection is kept after it
+fn ask p n mp mn
+	store q+16 mp
+	store q+24 mn
+	store q+32 p
+	store q+40 n
+	call httpcall q b as h
+	await h as st
+	call print mp mn
+	call print " "
+	call print p n
+	call print " "
+	ifslt st 0
+		call print "error -"
+		call putn 0-st
+	else
+		call putn st
+		load q+112 as hn
+		load b as x
+		load b+8 as y
+		call print " ["
+		call print x+hn y-hn
+		call print "]"
+	end
+	load q+120 as v
+	call print " kept "
+	call putn v>1
+	call print "\n"
+end
+call asynclisten 0x7f000001 0 as l
+call asyncport l as port
+call serve l as sv
+store q 0x7f000001
+store q+8 port
+store q+120 1
+call ask "/a" "GET"
+call ask "/a" "GET"
+store q+48 "body"
+store q+56 4
+call ask "/c" "POST"
+store q+56 0
+call ask "/h" "HEAD"
+call ask "/n" "GET"
+call ask "/x" "GET"
+call ask "/a" "GET"
+call ask "/d" "GET"
+await asyncsleep 30
+call ask "/a" "GET"
+call ask "/o" "GET"
+call ask "/e" "GET"
+call ask "/f" "GET"
+call ask "/a" "GET"
+call ask "/m" "GET"
+call ask "/a" "GET"
+call httpend q as e
+load q+120 as v
+call httpend q as e2
+call print "ended "
+call putn e
+call putn v
+call putn e2
+call print "\n"
+store q+120 0
+call ask "/a" "GET"
+call asyncclose l
+await sv as x
+call asyncrun as left
+call print "tasks that are not done: "
+call putn left
+call print "\n"

@@ -1,0 +1,46 @@
+# the wait for files with a limit (asyncidle): a read that waits 30
+# milliseconds for its bytes, through many waits of a fifth of one, is
+# done when they come and not before, a timer still ends in time, and
+# with 0 the wait has no limit again
+use "lib/std/io.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+buf sb 16
+buf b 16
+async fn serve l
+	await asyncaccept l as s
+	await asyncsleep 30
+	await asyncread s sb 16 as n
+	await asyncwriteall s sb n as w
+	call asyncclose s
+	ret w
+end
+call asyncidle 200000
+call asynclisten 0x7f000001 0 as l
+call asyncport l as port
+call serve l as sv
+call asyncclock as t0
+await asyncconnect 0x7f000001 port as c
+await asyncwriteall c "hello" as w
+await asyncread c b 16 as r
+call asyncclock as t1
+await sv as back
+call asyncidle 0
+await asyncsleep 5 as s
+call asyncclock as t2
+call asyncclose c
+call asyncclose l
+call asyncrun as left
+call putn w
+call putn r
+call putn back
+call print " "
+call print b r
+call print " "
+call putn t1-t0>=30000000
+call putn t1-t0<5000000000
+call putn t2-t1>=5000000
+call putn s
+call putn left
+call print "\n"

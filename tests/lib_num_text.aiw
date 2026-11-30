@@ -1,0 +1,118 @@
+# numtext gives the shortest text that names a double, as repr of Python
+# writes it: with a point and with a power of ten, the smallest and the
+# largest doubles, the neighbours of powers of two, numbers of 17 digits;
+# nothing for an infinity and for no number. Then doubles of random bits
+# are written and read again by numdouble, which must give the bits.
+use "lib/std/io.aiw"
+use "lib/std/num.aiw"
+use "tools/lib/rng.aiw"
+buf txt 32
+buf st 8
+fn show x
+	# the bytes behind the text must stay what they were
+	i=0
+	while i<32
+		storeb txt+i 126
+		i+=1
+	end
+	call numtext x txt as n
+	if n>24
+		call print "too long"
+	end
+	loadb txt+n as c
+	if c!=126
+		call print "written behind its length"
+	end
+	call print txt n
+	call print "\n"
+end
+call show 0x0000000000000000
+call show 0x8000000000000000
+call show 0x3ff0000000000000
+call show 0xbff0000000000000
+call show 0x4008000000000000
+call show 0x3fb999999999999a
+call show 0x3fc999999999999a
+call show 0x3fd3333333333333
+call show 0x3fd3333333333334
+call show 0x3fe0000000000000
+call show 0x3ff8000000000000
+call show 0x4004000000000000
+call show 0x40934a0000000000
+call show 0x419d6f3454000000
+call show 0x400921fb54442d18
+call show 0x4005bf0a8b145769
+call show 0x4059000000000000
+call show 0x430c6bf526340000
+call show 0x4341c37937e07fff
+call show 0x4341c37937e08000
+call show 0x4345ee2a2eb5a5c4
+call show 0x437b69b4ba630f35
+call show 0x4376345785d8a000
+call show 0x444b1ae4d6e2ef50
+call show 0x4480f0cf064dd592
+call show 0x44b52d02c7e14af6
+call show 0x54b249ad2594c37d
+call show 0x7fefffffffffffff
+call show 0x3f50624dd2f1a9fc
+call show 0x3f1a36e2eb1c432d
+call show 0x3f202e4b6ce5dc68
+call show 0x3ee4f8b588e368f1
+call show 0x3e8421f5f40d8376
+call show 0x3f1a36371ea531a8
+call show 0x3ddb7cdfd9d7bdbb
+call show 0x2b2bff2ee48e0530
+call show 0x0010000000000000
+call show 0x000fffffffffffff
+call show 0x0000000000000001
+call show 0x0000000000000002
+call show 0x0000000000000009
+call show 0x4340000000000000
+call show 0x4330000000000000
+call show 0x4330000000000002
+call show 0x3c36b082c2148b8e
+call show 0x447c7e83209e90b2
+call show 0x36dc8b8218854567
+call show 0x5a07a2ecc414a03f
+call show 0x43f0000000000000
+call show 0x4011666666666666
+call show 0x3fd23d70a3d70a3d
+call show 0x3ff0147ae147ae14
+call show 0x4005666666666666
+call show 0x3f18e757928e0c9e
+call show 0x3fefffffffffffff
+call show 0x3ff0000000000001
+call show 0x0010000000000001
+call show 0x7fdfffffffffffff
+call show 0x7fe0000000000000
+call show 0x7fe0000000000001
+call show 0x433fffffffffffff
+call show 0x4340000000000001
+call show 0x000fffffffffffff
+call show 0x8000000000000001
+call show 0xffefffffffffffff
+# an infinity, one with the sign, and no number: nothing
+call show 0x7ff0000000000000
+call show 0xfff0000000000000
+call show 0x7ff8000000000000
+call rngseed st 5
+bad=0
+done=0
+i=0
+while i<3000
+	call rngnext st as x
+	call numtext x txt as n
+	if n
+		call numdouble txt n as y ok
+		if (ok==0)|(y!=x)
+			bad+=1
+		end
+		done+=1
+	end
+	i+=1
+end
+call print "read again: "
+call putn done
+call print ", not the same: "
+call putn bad
+call print "\n"

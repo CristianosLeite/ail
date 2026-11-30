@@ -1,0 +1,43 @@
+# lib/async/pass.aiw -- a descriptor passed to another process as an
+# event of lib/async/io.aiw, which a program uses before this file, with
+# lib/async/task.aiw and lib/async/time.aiw. The services it calls,
+# sendfd and recvfd, are of the runtime of Linux alone, which is why the
+# two functions are in a file of their own: a program for Windows that
+# uses it is an unknown service.
+#
+# The socket must be a Unix-domain stream or datagram socket. Other
+# socket types, and sockets of another domain, give -95.
+#
+# Every variable and parameter of this file has a name that starts with
+# "async", as its functions have.
+
+# what asyncask calls for asyncsendfd and asyncrecvfd
+fn asyncpassput asyncfd asyncd
+	rt sendfd asyncfd asyncd as asyncx
+	ret asyncx
+end
+
+fn asyncpassget asyncfd asyncd
+	rt recvfd asyncfd as asyncx
+	ret asyncx
+end
+
+# "call asyncsendfd fd d as h": an event that is done, with the result
+# 0, when the descriptor d was passed to the process at the other end of
+# the socket of the Unix domain fd, or with an error: -9 for a
+# descriptor that is none, -88 for an fd that is no socket, -32 if the
+# other end is closed. The descriptor stays open here.
+fn asyncsendfd asyncfd asyncd
+	ref asyncpassput as asyncf
+	tail asyncask asyncfd 1 asyncf asyncd
+end
+
+# "call asyncrecvfd fd as h": an event whose result is the next
+# descriptor that the other end of the socket of the Unix domain fd
+# passes, a descriptor of this process, or an error: -32 if the other
+# end is closed, -71 for bytes that came without a descriptor, of which
+# one is taken.
+fn asyncrecvfd asyncfd
+	ref asyncpassget as asyncf
+	tail asyncask asyncfd 0 asyncf 0
+end

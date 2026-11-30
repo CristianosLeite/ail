@@ -932,6 +932,116 @@ program that first needs them).
   literals, the pull requests 32, 33 and 34: `Ailfile` says it and the
   tag `v0.1.2` names the merge of it, so that a package asks for them
   with `ail 0.1.2`.
+- [x] A double written as the shortest decimal that names it, for the
+  writer of JSON (2026-11-29): `numtext` of `lib/std/num.aiw` writes
+  the text into 24 bytes of the caller and returns its length, 0 for
+  an infinity and for no number, which JSON cannot say; a program
+  adds the bytes to its JSON with `byadd`, so `lib/std/json.aiw`
+  needs no other file. The text is what `repr` of Python writes, with
+  a point or with a power of ten. The digits come from whole numbers
+  of the limbs `numdouble` has, by the algorithm of Steele and White
+  as Burger and Dybvig wrote it, with `numsum` and `numless` added;
+  nothing is allocated. Compared with `repr` of Python 3.14 for
+  676,141 doubles (400,000 of random bits, 200,000 that are a whole
+  number of up to 17 digits times or over a power of ten, the 70,000
+  smallest, every power of two with its two neighbours): no
+  difference; the program that printed them is not kept.
+  `tests/lib_num_text`, whose `.out` is what Python writes for the
+  same bits, also reads 2,997 doubles of random bits again with
+  `numdouble`.
+- [x] A connection that is kept in `lib/net/httpd.aiw` (user,
+  2026-11-29): the server wrote `Connection: close` and closed after
+  each response, and a client that sends its requests over a few
+  connections, as a balancer and a load test do, could not be served
+  by it, which was why a proof of concept of that day had a server
+  of its own. `httpdconn` now reads the next request when it has
+  written a response: the connection of HTTP/1.1 is kept unless the
+  request says `close`, the one of HTTP/1.0 only for `keep-alive`,
+  and none after a response the server answers itself or when the
+  handler stores a number at 120 of the request. `httprest` is
+  `httpbody` with a sixth value, the address of 8 bytes that get
+  the length of the message, with which what was read behind it
+  stays in the buffer (it was `httpbody` itself at first, and a
+  program that called that with five values no longer compiled,
+  which a review of 2026-11-30 found; `httpbody` has its five
+  again):
+  a request written at once with the one before, also behind a body
+  or chunks, is answered after it. A connection that sends nothing
+  for 30 seconds is closed as before. `tests/lib_httpd_kept`; the
+  requests of `tests/lib_httpd_serve` that are written as bytes and
+  answered by the handler say `Connection: close`, and what it
+  expects did not change. The client still makes a connection for
+  each request, and nothing was measured.
+- [x] A connection that is kept by the client (2026-11-29, left for
+  later with the library and by the item above): `httpcall` made a
+  connection for every request and said `Connection: close`. With 1
+  in the cell at 120 of the request it now leaves the connection
+  open after a response that has a length or chunks, nothing behind
+  it and no `close` (HTTP/1.0: a `keep-alive`), keeps the descriptor
+  in that cell, and sends the next request of the same 128 bytes
+  there. Before it does, a read of one byte says whether the server
+  closed the connection meanwhile: one that waits is cancelled, one
+  that is done has another connection made. No request is sent a
+  second time. `httpend` closes what is kept; `httpdword` of the
+  server became `httpword` of `lib/net/http.aiw`, which both use.
+  `tests/lib_http_kept`, against a server that answers with the
+  number of the connection and of the request on it; it gave the
+  same output 100 times on Linux and, compiled for Windows, 10 times
+  on Windows 11. Nothing was measured. A review of 2026-11-30 found
+  three faults in the two items, each mended with its test: the
+  sixth value of `httpbody` (above); `close` and `keep-alive` were
+  looked for in the first line `Connection` alone, where a list may
+  stand in several, so the server kept a connection it was asked to
+  close and the client one that was to be closed (`httphas`, which
+  both now ask; a case more in `tests/lib_http_kept` and two in
+  `tests/lib_httpd_kept`); and `httpcall` returned -12 for a request
+  it had no memory for with the kept connection still in the cell,
+  where every error is to close it (`tests/lib_http_kept_no_room`).
+- [x] A wait of the poller with a limit (2026-11-30, noted on
+  2026-11-29 with a proof of concept whose loop of `epoll_pwait2`
+  gained 0.085 ms at the 99th percentile for 1.8 percent of a
+  processor): a thread that sleeps in the poller with no limit lets
+  its processor go idle, and the first request after that pays for
+  waking it. The service 71, `pollns`, is `poll` with its time in
+  nanoseconds (`epoll_pwait2` on Linux, `epoll_wait` with whole
+  milliseconds on a kernel before 5.11; Windows waits whole
+  milliseconds), and `asyncidle ns` of `lib/async/io.aiw` makes the
+  wait of `asyncpoll` one of waits of `ns` nanoseconds, off (0)
+  unless a program asks. Measured first, on `asyncpoll` with a copy
+  of the file that waited by `ppoll`, and then with the service: a
+  server of `lib/net/httpd.aiw` bound to one processor, a client on
+  another that sends a request every 833 microseconds on one
+  connection and reads without sleeping, 20,000 requests a run, five
+  runs each way under WSL2 (kernel 6.18, 16 processors). With a wait
+  of 60 microseconds the median of a response was 184 to 215
+  microseconds where it was 232 to 271 without, and the 99th
+  percentile 1,011 to 1,176 where it was 1,136 to 1,596, which is
+  within what the runs differ by. While nothing came the server took
+  32 to 46 percent of a processor, not 1.8: a wait that ends by its
+  time costs far more in that virtual machine. Nothing was measured
+  on a Linux that is no virtual machine. `tests/rt_pollns`, which
+  also passed under Wine and on Windows 11, and
+  `tests/async_poll_limit`. A review of 2026-11-30 found that a
+  timer was late under it: `asyncpoll` gave every wait the whole of
+  `ns`, also when less was left of the time it was called with, and
+  took the time as over after a count of waits, so with an accept
+  that waited and waits of 500 milliseconds a timer of 10 ended
+  after 501, and a platform that makes each wait a whole millisecond
+  made the time that many times as long. It now reads the clock,
+  gives a wait no more than what is left and returns when the time
+  is reached (`tests/async_poll_timer`, which failed before). A
+  second review of that day found that `pollns` made a time of more
+  than 2^31-1 milliseconds, 24.9 days, a wait with no limit where it
+  waits milliseconds: Linux before 5.11 now waits it in parts and
+  `rt_poll` of Windows gives a round no more than that
+  (`tests/rt_pollns` asks for 2^62 nanoseconds with an event there;
+  the parts were run once with a limit of 5 milliseconds, and are
+  run by `tests/rt.sh` and `tests/win.sh` since, which compile a
+  runtime with that limit, on Linux without `epoll_pwait2`, into a
+  compiler: `rt_pollns_in_parts`, `win_pollns_in_parts`). The test
+  of the timer waits 10 microseconds at a time since then, 2,000
+  whole milliseconds for the loop there was, and is one of those
+  `tests/win.sh` always runs.
 
 ## Float literals
 
@@ -1794,3 +1904,192 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   now asked to be above 2 and below 4096 and every close to be 0.
   Other tests have `(fd>2)` as their only word on an open; to look
   through them is an item of `TODO.md`.
+- [x] The names `epoll_create1`, `epoll_ctl`, `epoll_wait`,
+  `epoll_pwait2`, `accept4`, `sendmsg`, `recvmsg` and `setsockopt` for
+  the number of `sys` (2026-11-29): a source wrote them as 291, 233,
+  232, 441, 288, 46, 47 and 54, which a proof of concept of that day
+  did throughout. They are rows of `sysnames`, 48 names now, in the
+  list of `tests/tables.sh` and in the table of `docs/language.md`;
+  `tests/sys_named_epoll.aiw` waits for a pipe with three of them.
+- [x] The tests that took an error for a descriptor (a review of
+  `99c2a6a`, user, 2026-11-28; done 2026-11-29): `(fd>2)` is true of
+  an error, since a comparison knows no sign, and it was the only
+  word on an open, a lock or a temporary file in 21 lines of 14
+  tests (`rt_anon`, `rt_become`, `rt_chmod`, `rt_fdpath`, `rt_lock`,
+  `rt_lock_device`, `rt_lockfd`, `rt_open_look`, `rt_openat`,
+  `rt_openat_kept`, `rt_openat_look`, `rt_self`, `rt_sync_dir`,
+  `rt_temp`). Each asks `(fd>2)&(fd<4096)` now, as
+  `tests/win/private.aiw` does. The number of a child, of which
+  `rt_kill_nofd`, `rt_group_alone` and `rt_group_old` asked `(c>0)`
+  alone, is asked to be below -4096 too, where the errors begin. No
+  expected result changed.
+- [x] An option of a socket, the service `sockopt` (user, 2026-11-29;
+  one of the services a proof of concept of that day asked the
+  kernel for by number): `rt sockopt socket 1 n` sets or takes back
+  that what is written goes out at once (`TCP_NODELAY`), the service
+  66; another option is -22 and a descriptor that is no socket -88.
+  On Linux `setsockopt`, on Windows the function of that name, one
+  more in the import tables. `SO_REUSEADDR`, which the proof of
+  concept also set, is what `listen` sets on Linux before it binds
+  and is no option of this service. `tests/rt_sockopt.aiw`, on a
+  socket before it is connected, on one that listens and on one that
+  `accept` gave, passes on Linux and, compiled for Windows, on
+  Windows 11 itself; it is in the list `always` of `tests/win.sh`,
+  which was not run, there being no Wine on the machine.
+- [x] Sockets of the Unix domain, the services `listenu` and
+  `connectu` (user, 2026-11-29; of the services a proof of concept
+  of that day asked the kernel for by number): `rt listenu path
+  backlog` gives a socket that listens at a path, which it makes,
+  and `rt connectu path` one that is connected to it; both do not
+  wait and are what `accept`, `send`, `read`, `watch` and `close`
+  take. The services 67 and 68. A path above 107 bytes is -36, an
+  empty one -22, one that is there -98 for `listenu`; the path stays
+  until it is removed. On Windows they are the same functions of
+  Winsock with the family of the Unix domain, which Windows has
+  since 1803. `tests/rt_unix.aiw` passes on Linux and, compiled for
+  Windows, on Windows 11 itself; it is named in `tests/win.skip`
+  until it was run under Wine, which was not on the machine.
+- [x] A descriptor passed to another process, the services `sendfd`
+  and `recvfd` (user, 2026-11-29; the last of the services a proof
+  of concept of that day asked the kernel for by number, where a
+  balancer passed its connections to two processes): `rt sendfd
+  socket descriptor` sends a descriptor over a socket of the Unix
+  domain with one byte, and `rt recvfd socket` gives the process at
+  the other end a descriptor of its own for the same open file,
+  socket or pipe, -11 while there is none and -71 for bytes that
+  came without one. The services 69 and 70, `sendmsg` and `recvmsg`
+  with `SCM_RIGHTS` on Linux; the runtime of Windows does not have
+  them, and a program for it that names one is an `unknown service`
+  ([runtime.md](runtime.md)). `tests/rt_sendfd.aiw` passes a file
+  that was written and reads it through the descriptor received.
+  A review of 2026-11-30 found that `recvfd` returned -71 for a
+  message it did not expect and left the descriptors of it open,
+  which a peer could send until the table was full: the 24 bytes
+  beside the byte hold two. They are now closed, and a message the
+  kernel cut (`MSG_CTRUNC`) is refused like one with two
+  (`tests/rt_recvfd_refuse`, which sends two and three with
+  `sendmsg` and failed before). A second review of that day found
+  the descriptor of the process that sent, which the kernel adds
+  beside every message for a socket that asked for it
+  (`SO_PASSPIDFD`, a record `SCM_PIDFD`), left open, and a message of
+  `sendfd` refused on such a socket, whose 24 bytes held one record:
+  `recvfd` now gives 2048 bytes, goes through every record and
+  closes that descriptor whatever the message
+  (`tests/rt_recvfd_pidfd`, status 8 before). A third found that a
+  message without a byte, which a socket of single messages takes
+  with descriptors beside it, was said to be a closed end (-32)
+  before its records were looked at, and its descriptors left open:
+  the records are gone through first, and no byte is -32 only with
+  nothing beside it on a socket that is none of single messages
+  (`tests/rt_recvfd_empty`, status 12 before). The services in 0.2.6
+  accept stream and datagram sockets. They return -95 for other socket
+  types before sending or receiving. The test checks that a sequenced
+  packet stays queued when the service refuses the socket. A review
+  found that a socket of TCP or UDP has those types too, so `sendfd`
+  sent its byte with no descriptor and `recvfd` took data: the domain
+  is asked first (`SO_DOMAIN`) and any but the Unix domain is -95
+  (the same test with a socket of UDP, status 63 before).
+- [x] The sockets of the Unix domain and the passing of a descriptor
+  for tasks (2026-11-29; what the services of that day left for
+  `lib/async`, where a program of tasks called them and watched the
+  sockets itself): `asynclistenu` and `asyncconnectu` of
+  `lib/async/io.aiw` listen and connect at a path, the first at once
+  and the second as an event that is done when it is returned, and
+  `asyncask` is an event for a function that asks the kernel without
+  waiting, called again when the descriptor is ready while it returns
+  -11 (kinds 6 and 7 of an event). `lib/async/pass.aiw` has
+  `asyncsendfd` and `asyncrecvfd` written with it, in a file of its
+  own since the runtime of Windows has neither service.
+  `tests/async_unix.aiw` echoes over a path, on Linux and, compiled
+  for Windows, on Windows 11 itself (named in `tests/win.skip` like
+  `rt_unix`); `tests/async_unix_pass.aiw` hands an accepted
+  connection of TCP to a task that waits for it.
+- [x] The services of 2026-11-27, 2026-11-28 and 2026-11-29 under
+  Wine (2026-11-29, left by each of them, Wine not being there):
+  with Wine 10.0 on the machine, `tests/win.sh all` ran 622 tests
+  and three failed, none by a fault of the runtime. `rt_unix` and
+  `async_unix`: Wine makes no socket of the Unix domain.
+  `rt_map_replace`: Wine refuses the rename over a file that is
+  mapped (-13), which Windows 11 does. Those three are named in
+  `tests/wine.skip`, a list that `tests/win.sh` reads only where
+  `uname -s` says Linux, so that Windows itself runs them; the two
+  of the sockets left `tests/win.skip`. `win_private` is skipped
+  there too: under a Linux of Windows `icacls.exe` is found, the one
+  of Windows, which says nothing of a file Wine made. `win_ail`
+  failed once in six runs, in the one that ran every test, and was
+  not looked into.
+- [x] A division by a number that is written is a multiplication
+  (2026-11-30, one of the gaps to C: `allocs` lost 13% to a division
+  before its sizes were a mask): `/` and `%` by a number of 3 or
+  more that is no power of two were `xor edx, edx` and `div`, where
+  a C compiler multiplies. `xdivc` of `compiler/expr.aiw` writes
+  `mov rdx, m`, `mul rdx` and a shift of the high half, with `m` the
+  2^(64+s) divided by the number and rounded up, for the least `s`
+  whose `m` gives the quotient of every value of 64 bits; where no
+  such `s` is below the bits of the number (7, 1000) it writes the
+  low 64 bits of an `m` of 65 and the `sub`, `shr`, `add`, `shr` that
+  make up for the bit. A remainder is the value less the quotient
+  times the number (`imul`), for a number below 2^31. A number of
+  2^62 or more, 0, and the signed statements divide as before.
+  Measured first, as the item asks: a loop of 300 million rounds of
+  `s+=i/10+i%1000+i/7` took 2.82 to 2.95 seconds compiled by the
+  compiler before and 0.55 to 0.71 after, three runs each (Core
+  i7-12700H, WSL2). The compiler compiles itself to the same file,
+  which has such divisions. `tests/expr_divide_by_number` compares
+  1,590 quotients and remainders of 55 numbers with what Python
+  computed; five cases of `tests/insn.cases` have the bytes that GNU
+  `as` writes; six more programs of 200 numbers and 13,000 values
+  each were compared once and not kept. ail-bench was not run.
+- [x] The version 0.2.6 of AIL (user, 2026-11-30: the pull request
+  47 merged and the release v0.2.6 published), the first with the
+  services `sockopt`, `listenu`, `connectu`, `sendfd`, `recvfd` and
+  `pollns`, with the statement `ssd2` and eight more names for `sys`,
+  with `numtext`, with a connection that `lib/net/httpd.aiw` and the
+  client of `lib/net/http.aiw` keep (`httprest`, `httphas`), with the
+  sockets of the Unix domain and `asyncidle` in `lib/async`, and with
+  a division by a written number as a multiplication: `Ailfile` says
+  it, and the tag `v0.2.6` is to name the merge of it, so that a
+  package asks for them with `ail 0.2.6`. A third number: what was
+  written before compiles and runs as it did, but that the message
+  `duplicate name` has `, first at` and a place behind the name of a
+  variable or a global name, and that a server of `httpd` keeps a
+  connection where it closed one. The release has two archives,
+  each with its `.sha256`.
+
+## Messages of the compiler
+
+- [x] `duplicate name` says where the first is (2026-11-29): for a
+  variable of the top level that had the name of a `data` or a `buf`
+  declared later the message had the name and the line of the second
+  alone, and the line of the first is what says what to rename. Where
+  the first is a variable or a global name, whose entry has the
+  address of its name in the source, the line ends with `, first at `
+  and its place, with the path in front for a file of `use`
+  (`ailc: 2: duplicate name b, first at 1`): `newglob` and `defv`
+  give that address to `die` in `efirst` (`nodupat`), and `die`
+  prints a place through `eunit` and `ewpos`, which were its own
+  lines. A second label or function, a parameter named twice and a
+  name that is a `local` say what they said. 29 expected messages
+  got the place; `tests/duplicate_first_in_use.aiw` has the first in
+  a file of `use`.
+
+## Statements on several integers
+
+- [x] A sum of squared differences of integers of 16 bits
+  (2026-11-30): `ssd2 p q n as x`, on the model of `fdot4`, one number
+  for two runs, so that reading, subtracting, squaring and adding are
+  one loop of the compiler. A row of `optab` with three operands:
+  eight elements a round with SSE2, the difference without its sign
+  from `pmaxsw`, `pminsw` and `psubw`, which 16 bits hold for every
+  two values, its square from `pmullw` and `pmulhuw`, sums of 64
+  bits; what is left one at a time. Right for the whole range, 65535
+  squared too. Measured before it was written, a loop in AIL of
+  `load2`, a subtraction and a multiplication (Core i7-12700H, WSL2,
+  three runs each): 60 million runs of 16 took 0.81 to 1.57 seconds
+  and take 0.24 to 0.26 with the statement, 12 million of 100 took
+  0.94 to 1.00 and take 0.27 to 0.29, 1.5 million of 1024 took 1.06
+  to 1.16 and take 0.28 to 0.32. No C program was timed, there being
+  no C compiler on the machine, and ail-bench was not run.
+  `tests/int_ssd2` compares it with the loop for every count up to 40
+  at 18 addresses and with what Python computed for runs of 70,000;
+  its case of `tests/insn.cases` has the bytes of GNU `as`.

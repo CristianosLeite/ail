@@ -1,1 +1,1 @@
-ailc: tests/lib/twice.aiw:6: duplicate name seven
+ailc: tests/lib/twice.aiw:6: duplicate name seven, first at 1

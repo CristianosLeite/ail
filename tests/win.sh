@@ -45,12 +45,16 @@
 #   in an installation of tools/install.sh with the compiler and the
 #   formatter of Windows, must make a package, build it, run it, test
 #   it, check its format and clean it.
+# - A runtime whose wait holds 5 milliseconds must wait the 20 of
+#   tests/rt_pollns in rounds, as it waits a time of more than 2^31-1.
 # - The row of ccall in the target file must be the bytes the assembler
 #   wrote for its instructions (kept here as hex).
 # - The tests of tests/ that have no sys statement, that the compiler for
 #   Windows compiles and that tests/win.skip does not name must give
 #   their output and status there too: one in twenty of them, or with
-#   "all" every one, which takes a few minutes.
+#   "all" every one, which takes a few minutes. Where Wine runs them,
+#   on Linux, those that tests/wine.skip names are left out too: what
+#   Windows does and Wine does not.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 wc=build/ailc-windows-x86_64
@@ -64,6 +68,9 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 fail=0
 limit=20
+# Wine on Linux, or Windows itself with a command of that name
+wine=0
+[ "$(uname -s)" = Linux ] && wine=1
 
 say() {
     if [ "$2" -eq 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
@@ -204,8 +211,9 @@ fi
 
 # what openat makes with 0x1000000 is the user's alone: in a directory
 # that hands down a right to read to everybody (S-1-1-0), which icacls
-# of Windows sets and says; skipped where there is no icacls, as under
-# Wine. A thing made without the flag has the entry of everybody (WD),
+# of Windows sets and says; skipped where there is no icacls, and under
+# Wine, where the icacls a Linux of Windows finds knows nothing of what
+# Wine made. A thing made without the flag has the entry of everybody (WD),
 # one made with it has one entry, for one user, and is protected (P),
 # and what is made in such a directory has that entry handed down (ID).
 # What is opened with the flag must be the user's alone to change: a
@@ -217,7 +225,7 @@ fi
 r=0
 # whoami of Windows, beside its icacls: another whoami.exe may be found first
 who=$(dirname "$(command -v icacls.exe 2> /dev/null)" 2> /dev/null)/whoami.exe
-if command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
+if [ $wine -eq 0 ] && command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
     $wc < tests/win/private.aiw > $tmp/private.exe || r=1
     rm -rf $tmp/pv
     mkdir -p $tmp/pv
@@ -239,7 +247,7 @@ if command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
     case "$(acl $tmp/pv/dir in)" in 'D:(A;ID;FA;;;S-1-'*')('*) r=1 ;; 'D:(A;ID;FA;;;S-1-'*')') ;; *) r=1 ;; esac
     say win_private $r
 else
-    echo "skip win_private (no icacls or no whoami)"
+    echo "skip win_private (Wine, or no icacls or no whoami)"
 fi
 
 # a package built and tested for Windows by the command ail
@@ -309,14 +317,34 @@ chmod +x $tmp/wp/bin/ail.exe $tmp/wp/lib/ail/*.exe 2> /dev/null
 ) || r=1
 say win_ail $r
 
+# a time that one wait of Windows does not hold is waited in rounds,
+# which no test can wait for as it is: a runtime whose wait holds 5
+# milliseconds is compiled into a compiler, and tests/rt_pollns, which
+# waits 20 milliseconds for nothing, must end with its status there
+r=0
+mkdir $tmp/parts
+sed 's/^const rt_pollmax .*/const rt_pollmax 5/' build/rt/windows-x86_64/rt.aiw > $tmp/parts/rt.aiw
+[ "$(diff build/rt/windows-x86_64/rt.aiw $tmp/parts/rt.aiw | grep -c '^>')" -eq 1 ] || r=1
+{ rt/source.sh rtsrc $tmp/parts/rt.aiw && rt/source.sh rttail rt/windows-x86_64/state.aiw; } > $tmp/parts/source.aiw || r=1
+build/ailc target=build/target/windows-x86_64 rt=$tmp/parts < compiler/ailc.aiw > $tmp/ailc-parts 2> /dev/null || r=1
+chmod +x $tmp/ailc-parts
+$tmp/ailc-parts < tests/rt_pollns.aiw > $tmp/pollns.exe 2> /dev/null || r=1
+want=$(cat tests/rt_pollns.code)
+timeout $limit wine $tmp/pollns.exe 2> /dev/null
+s=$?
+[ $s -eq $want ] || { timeout $limit wine $tmp/pollns.exe 2> /dev/null; s=$?; }
+[ $s -eq $want ] || r=1
+say win_pollns_in_parts $r
+
 # tests that are run whatever the count: threads that open at once,
 # pollers that share nothing or a waker, a watch and a close at once,
 # a long time of reap, threads that reap one child, and the number of
 # a child that was taken, and the services of the directory, the
 # executable, the lock, a program in place of the process and a group
-# of processes. One of them that does not compile fails the
+# of processes, and a timer under waits that Windows makes whole
+# milliseconds. One of them that does not compile fails the
 # suite; any other test that does not compile is left out
-always="rt_open_threads rt_poll_two rt_poll_shared rt_watch_close rt_reap_long rt_reap_many rt_reap_again rt_cwd rt_self rt_kind rt_chmod rt_pid rt_lock rt_become rt_group rt_group_fds rt_seek rt_stat rt_pwrite rt_fstat_dir rt_pwrite_threads rt_time rt_random rt_platform rt_trylock rt_map rt_map_replace rt_lock_device rt_anon rt_kill rt_openat rt_fdpath rt_lockfd rt_sync_dir rt_openat_look rt_openat_kept rt_access rt_temp"
+always="rt_open_threads rt_poll_two rt_poll_shared rt_watch_close rt_reap_long rt_reap_many rt_reap_again rt_cwd rt_self rt_kind rt_chmod rt_pid rt_lock rt_become rt_group rt_group_fds rt_seek rt_stat rt_pwrite rt_fstat_dir rt_pwrite_threads rt_time rt_random rt_platform rt_trylock rt_map rt_map_replace rt_lock_device rt_anon rt_kill rt_openat rt_fdpath rt_lockfd rt_sync_dir rt_openat_look rt_openat_kept rt_access rt_temp rt_sockopt rt_pollns async_poll_timer"
 # each of them has to be a test the loop below finds and takes
 for t in $always; do
     why=
@@ -334,6 +362,7 @@ for f in tests/*.out; do
     grep -q '^[[:space:]]*sys ' tests/$t.aiw && continue
     grep -q "^$t\$" tests/win.skip && continue
     n=$((n + 1))
+    [ $wine -eq 1 ] && grep -q "^$t\$" tests/wine.skip && continue
     must=0
     case " $always " in *" $t "*) must=1 ;; *) [ "${1:-}" = all ] || [ $((n % 20)) -eq 0 ] || continue ;; esac
     if ! $wc < tests/$t.aiw > $tmp/t.exe 2> $tmp/cerr; then

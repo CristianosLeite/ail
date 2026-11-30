@@ -29,8 +29,9 @@
 # Writing: jsonadds adds bytes as a string, in quotes and with the
 # escapes it needs, and jsonaddi a signed whole number. The rest of a
 # value is added as it is written, with byadd: braces, commas, null,
-# true, and a number that the program has as text. There is no function
-# that writes a double.
+# true, and a number that the program has as text. A double is such
+# text once numtext of lib/std/num.aiw has written it, the shortest
+# that names it; this file needs no other file for that.
 #
 # Every variable and parameter of this file has a name that starts with
 # "json"; a program has no var of such a name (see lib/std/io.aiw).

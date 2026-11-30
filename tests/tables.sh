@@ -30,10 +30,12 @@ BEGIN {
     # x86-64 Linux, from asm/unistd_64.h
     split("read 0 write 1 open 2 close 3 stat 4 fstat 5 lseek 8 mmap 9 mprotect 10 " \
           "munmap 11 brk 12 rt_sigaction 13 ioctl 16 pipe 22 nanosleep 35 getpid 39 " \
-          "socket 41 connect 42 accept 43 bind 49 listen 50 clone 56 fork 57 execve 59 exit 60 " \
+          "socket 41 connect 42 accept 43 sendmsg 46 recvmsg 47 bind 49 listen 50 setsockopt 54 " \
+          "clone 56 fork 57 execve 59 exit 60 " \
           "wait4 61 kill 62 rename 82 mkdir 83 rmdir 84 unlink 87 chmod 90 " \
-          "gettimeofday 96 getuid 102 futex 202 sched_getaffinity 204 clock_gettime 228 exit_group 231 openat 257 " \
-          "getrandom 318", k, " ")
+          "gettimeofday 96 getuid 102 futex 202 sched_getaffinity 204 clock_gettime 228 exit_group 231 " \
+          "epoll_wait 232 epoll_ctl 233 openat 257 accept4 288 epoll_create1 291 getrandom 318 " \
+          "epoll_pwait2 441", k, " ")
     for (i = 1; k[i] != ""; i += 2) { sysnum[k[i]] = k[i + 1]; nsys++ }
 }
 /^#/ || /^[ \t]*$/ { next }

@@ -1,0 +1,84 @@
+# a socket that asks the kernel for a descriptor of the process that
+# sent (SO_PASSPIDFD, Linux 6.5; a kernel without it says so, -92,
+# gives none and the same holds, and any other answer fails the test)
+# gets one beside every message. recvfd closes it: a
+# message without a descriptor is refused and one of sendfd is taken,
+# as is refused one with two, and after each the two lowest free
+# descriptors are those they were before
+buf m 56
+buf v 16
+buf cm 32
+buf b 8
+buf one 8
+fn take s
+	i=0
+	label again
+	rt recvfd s as g
+	if g==-11
+		rt sleep 1000000
+		i+=1
+		if i<3000
+			jmp again
+		end
+	end
+	ret g
+end
+# the two lowest free descriptors, by dup, as one number
+fn free
+	sys 32 0 as d
+	sys 32 0 as e
+	sys close d
+	sys close e
+	ret d<<16|e
+end
+data path "build/tests/rt_recvfd_pidfd.s"
+len path as n
+rt unlink path n
+rt listenu path n 16 as l
+rt connectu path n as c
+i=0
+label again
+rt accept l as s
+if s==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp again
+	end
+end
+store one 1
+sys setsockopt s 1 76 one 4 as so
+call free as f0
+low=f0>>16
+store v b
+store v+8 1
+store m+16 v
+store m+24 1
+# a byte with nothing beside it
+sys sendmsg c m 0 as s0
+call take s as none
+call free as f1
+# one descriptor
+rt sendfd c l as s1
+call take s as g
+rt close g as c0
+call free as f2
+# two
+store m+32 cm
+store cm 24
+store4 cm+8 1
+store4 cm+12 1
+store4 cm+16 l
+store4 cm+20 l
+store m+40 24
+sys sendmsg c m 0 as s2
+call take s as two
+call free as f3
+x=(s0==1)&(none==-71)&(f1==f0)
+x+=((s1==0)&(g==low)&(c0==0)&(f2==f0))*2
+x+=((s2==1)&(two==-71)&(f3==f0))*4
+rt close s as c1
+rt close c as c2
+rt close l as c3
+rt unlink path n as u
+rt exit x+(((so==0)|(so==-92))&(c1==0)&(c2==0)&(c3==0)&(u==0))*8

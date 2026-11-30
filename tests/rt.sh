@@ -3,7 +3,8 @@
 # run: how the compiler named by AILC (default build/ailc) puts it into
 # an executable (docs/runtime.md), and that the library, the command
 # ail and the tools ask their platform for nothing but through the
-# runtime: no file of lib/, cli/ or tools/ has a sys statement.
+# runtime: no file of lib/, cli/ or tools/ has a sys statement. And
+# that pollns waits a time in parts where one wait does not hold it.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 ailc=${AILC:-build/ailc}
@@ -52,6 +53,27 @@ chmod +x "$tmp/closed"
 "$tmp/closed" <&- >&- 2>&-
 [ $? -eq 9 ]
 say rt_runs_without_descriptors $?
+
+# a time of pollns that one wait of the kernel does not hold is waited
+# in parts, which no test can wait for as it is: a runtime whose wait
+# holds 5 milliseconds and whose kernel is said to have no epoll_pwait2
+# is compiled into a compiler, and tests/rt_pollns, which waits 20
+# milliseconds for nothing, must end with its status there, neither
+# early nor never
+r=0
+tab=$(printf '\t')
+mkdir "$tmp/parts"
+sed -e 's/^const rt_pollmax .*/const rt_pollmax 5/' -e "s/^${tab}sys rt_epollpwait2 .*/${tab}rt_r=-38/" \
+    rt/linux-x86_64/rt.aiw > "$tmp/parts/rt.aiw"
+[ "$(diff rt/linux-x86_64/rt.aiw "$tmp/parts/rt.aiw" | grep -c '^>')" -eq 2 ] || r=1
+{ rt/source.sh rtsrc "$tmp/parts/rt.aiw" && rt/source.sh rttail rt/linux-x86_64/state.aiw; } > "$tmp/parts/source.aiw" || r=1
+"$ailc" target=compiler/linux-x86_64 "rt=$tmp/parts" < compiler/ailc.aiw > "$tmp/ailc-parts" 2> /dev/null || r=1
+chmod +x "$tmp/ailc-parts"
+"$tmp/ailc-parts" < tests/rt_pollns.aiw > "$tmp/pollns" 2> /dev/null || r=1
+chmod +x "$tmp/pollns"
+timeout 20 "$tmp/pollns"
+[ $? -eq "$(cat tests/rt_pollns.code)" ] || r=1
+say rt_pollns_in_parts $r
 
 # the library is the same on every platform, and so are the command
 # ail and the tools

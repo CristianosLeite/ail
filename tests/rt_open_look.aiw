@@ -25,7 +25,7 @@ load st as kind
 rt openat l "f" 0 0 as f
 rt read f b 512 as k
 rt close f
-x=(d>2)&(w==3)&(c==0)&(l>2)&(r==0)&(kind==2)&(f>2)&(k==3)
+x=((d>2)&(d<4096))&(w==3)&(c==0)&((l>2)&(l<4096))&(r==0)&(kind==2)&((f>2)&(f<4096))&(k==3)
 rt names l b 512 as e1
 rt read l b 512 as e2
 rt close l as c
@@ -36,14 +36,14 @@ load st as kind
 rt read l b 512 as e1
 rt fdpath l b 512 as p
 rt close l
-x+=((l>2)&(r==0)&(kind==1)&(e1==-9)&(p>26)&(p<512))*4
+x+=(((l>2)&(l<4096))&(r==0)&(kind==1)&(e1==-9)&(p>26)&(p<512))*4
 rt open dir n 0x200000 0 as l
 rt fstat l st as r
 load st as kind
 rt openat l "f" 0 0 as f
 rt close f as c
 rt close l
-x+=((l>2)&(r==0)&(kind==2)&(f>2)&(c==0))*8
+x+=(((l>2)&(l<4096))&(r==0)&(kind==2)&((f>2)&(f<4096))&(c==0))*8
 rt open "build/tests/rt_open_look.d/none" 0x200000 0 as e1
 rt open "build/tests/rt_open_look.d/none" 0x200040 420 as e2
 rt kind "build/tests/rt_open_look.d/none" as e3

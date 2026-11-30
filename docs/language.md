@@ -137,12 +137,14 @@ In the place of the number, and only there, `sys` accepts these names for the ke
 | `stat` 4 | `fstat` 5 | `lseek` 8 | `mmap` 9 |
 | `mprotect` 10 | `munmap` 11 | `brk` 12 | `rt_sigaction` 13 |
 | `ioctl` 16 | `pipe` 22 | `nanosleep` 35 | `getpid` 39 |
-| `socket` 41 | `connect` 42 | `accept` 43 | `bind` 49 |
-| `listen` 50 | `clone` 56 | `fork` 57 | `execve` 59 |
-| `exit` 60 | `wait4` 61 | `kill` 62 | `rename` 82 |
-| `mkdir` 83 | `rmdir` 84 | `unlink` 87 | `chmod` 90 |
-| `gettimeofday` 96 | `getuid` 102 | `futex` 202 | `sched_getaffinity` 204 |
-| `clock_gettime` 228 | `exit_group` 231 | `openat` 257 | `getrandom` 318 |
+| `socket` 41 | `connect` 42 | `accept` 43 | `sendmsg` 46 |
+| `recvmsg` 47 | `bind` 49 | `listen` 50 | `setsockopt` 54 |
+| `clone` 56 | `fork` 57 | `execve` 59 | `exit` 60 |
+| `wait4` 61 | `kill` 62 | `rename` 82 | `mkdir` 83 |
+| `rmdir` 84 | `unlink` 87 | `chmod` 90 | `gettimeofday` 96 |
+| `getuid` 102 | `futex` 202 | `sched_getaffinity` 204 | `clock_gettime` 228 |
+| `exit_group` 231 | `epoll_wait` 232 | `epoll_ctl` 233 | `openat` 257 |
+| `accept4` 288 | `epoll_create1` 291 | `getrandom` 318 | `epoll_pwait2` 441 |
 
 ```
 sys write 1 "hello\n"
@@ -253,6 +255,12 @@ Calls a service of the runtime: what a program asks of the platform it runs on, 
 | `lockfd` | descriptor | 0, or an error: the lock that `lock` takes of a file, taken for the file the descriptor is open on, which is held until the descriptor is closed or the process ends. It is not waited for: -11 says that a process has it, by `lock`, `trylock` or `lockfd`, this one too by another descriptor. -22 for what is no plain file. The descriptor is one opened to read or to write, and one that has the lock does not ask again |
 | `access` | path, 1 to run or 4 to read | 0 if the process may do that with what is at the path, or an error: -13 if it may not, -2 if nothing is there |
 | `temp` | | a descriptor of a new file with a name of its own, to read and to write, empty, or an error. It is in the directory of the system for temporary files, is made by this call and is never a file that was there, and stays until it is removed (`unlink`); `fdpath` gives its path. A program the process starts has it only as one of the three descriptors `start` is given, or opens it by that path |
+| `sockopt` | socket, the option, a number | 0, or an error: an option of the socket is set. The option 1 is that what is written goes out at once and is not held back to go with what is written next (`TCP_NODELAY`), on for a number that is not 0 and off for 0; -22 for another option, -88 for a descriptor that is no socket |
+| `listenu` | address and length of a path, most connections that wait | a socket of the Unix domain that listens at the path and does not wait, for `accept`, or an error. It makes the path, which must not be there (-98) and stays when the socket is closed: a program removes it with `unlink`, before it listens and when it is done. -36 for a path above 107 bytes, -22 for an empty one |
+| `connectu` | address and length of a path | a socket for a stream, connected to the one that listens at the path, that does not wait, or an error: -2 if nothing is at the path, -111 if nobody listens there, -11 if too many wait to be accepted; -36 and -22 as for `listenu`. It is read, written (`send`), watched and closed like a socket that `connect` connected |
+| `sendfd` | Unix-domain stream or datagram socket, descriptor | 0, or an error: the descriptor is passed to the process at the other end of the socket, which takes it with `recvfd`; it stays open here. With it goes one byte that `recvfd` takes. -11 if the socket takes nothing now, -9 for a descriptor that is none, -88 for one that is no socket, -32 if the other end is closed, -95 for a socket of another domain (TCP, UDP) or type. Linux alone |
+| `recvfd` | Unix-domain stream or datagram socket | a descriptor that the other end passed with `sendfd`, or an error. It is a descriptor of this process for the same open file, socket or pipe: the place in a file and whether it waits are shared with the one that was sent, and a program that `start` starts does not get it unless it is given. -11 if there is none now, -32 if the other end is closed, -71 for bytes that came without a descriptor, of which one is taken, for an empty datagram, and for a message with more than one descriptor, which are closed, as is, whatever the message, the descriptor of the process that sent, which the kernel adds for a socket that asked for it (`SO_PASSPIDFD`). A socket of another domain or type returns -95 before any message is read. Linux alone |
+| `pollns` | poller, address, most events (up to 64), nanoseconds or -1 | as `poll`, with the time in nanoseconds: a wait shorter than a millisecond. Linux before 5.11 and Windows wait the whole milliseconds that hold the time, more than 2^31-1 of them in several waits |
 
 An error is a negative number, larger than -4096; [runtime.md](runtime.md) has their list. The descriptors 0, 1 and 2 are the input, the output and the error output the program was started with. A path is its bytes, with no NUL behind them.
 
@@ -405,6 +413,29 @@ fdot4 a p q n as x
 ```
 
 `fdot4` is `fdot` for data kept as [binary32](#single-precision): the `n` elements from `p` on are binary32, 4 bytes each, and those from `q` on doubles, 8 bytes each. Each binary32 is made a double as `f4to8` makes it, which rounds nothing, multiplied by its double, and the rounded product added to the sum: the bits of the loop above with `load4 p as v`, `f4to8 v as v`, an `fmul` with the double at `q` and the `fadd`, `p` stepped by 4 and `q` by 8. The addresses need no alignment. It is the statement for a score against stored vectors: the query is widened once into doubles, and each vector is read where it lies.
+
+### A sum of squared differences
+
+```
+ssd2 p q n as x
+```
+
+`ssd2` is for integers what `fdot4` is for binary32, the statement for a distance between stored vectors: the `n` integers of 16 bits from the address `p` on and the `n` from `q` on, 2 bytes each and read with their sign (-32768 to 32767), are subtracted one from the other, and `x` is the sum of the squares of the differences. It is the number this loop gives:
+
+```
+x=0
+while n
+	load2 p as a
+	load2 q as b
+	d=(a^32768)-(b^32768)
+	x+=d*d
+	p+=2
+	q+=2
+	n-=1
+end
+```
+
+Every pair of values is right, also -32768 against 32767, whose difference 16 bits do not hold and whose square 32 bits with a sign do not; the sum is of 64 bits, which no run that memory holds fills. Whole numbers have no order of adding to keep, so the compiler takes eight elements at a time (SSE2, which every x86-64 has) and the rest one at a time; a loop written out took 3.5 to 4 times as long for runs of 16, 100 and 1024. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
 
 ### Atomic operations
 
@@ -1337,12 +1368,13 @@ call putn a+b
 
 ## The num library
 
-`lib/std/num.aiw` reads numbers from decimal text. A [float literal](#float-literals) of a source is read by the compiler, with `numdouble` of this file; for text that a program has when it runs, this file is the way to a double.
+`lib/std/num.aiw` reads numbers from decimal text and writes a double as one. A [float literal](#float-literals) of a source is read by the compiler, with `numdouble` of this file; for text that a program has when it runs, this file is the way to a double.
 
 | Function | Does |
 |---|---|
 | `numint p n` | the whole number in the `n` bytes at `p`, with an optional `-` before it, as a signed 64-bit value and 1; 0 and 0 for text that is no such number or one that does not fit |
 | `numdouble p n` | the double nearest to the number in the `n` bytes at `p` and 1; 0 and 0 for text that is no number |
+| `numtext v p` | writes the double `v` at `p`, which has room for 24 bytes, as the shortest decimal text that names it: its length, or 0 for an infinity and for no number |
 
 ```
 use "lib/std/io.aiw"
@@ -1352,12 +1384,16 @@ call numdouble "2.5e3" as y ok
 fadd x y as z
 ftoi z as n
 call putn n                        # 2500
+buf t 24
+call numtext z t as n              # "2500.1"
+call print t n
 ```
 
 - **What `numdouble` takes**: an optional `+` or `-`, digits with at most one `.` among them, of which at least one is a digit, and an optional exponent of ten, `e` or `E` with an optional sign and at least one digit. This is every number of JSON and what C and most programs print, and a little more (`.5`, `5.`, `+7`). No blank, no `inf` or `nan`, no hexadecimal form; nothing may stand before or after the number, so a caller cuts the text first.
 - **Rounding**: the result is the binary64 nearest to the exact value of the text, however many digits it has, and of two that are as near the one whose last bit is 0, as `strtod` of C gives it under round to nearest. So a double that was printed with 17 digits, or with the shortest digits that name it, is read back as the same bits.
 - **Too large, too small**: a value above every double is an infinity and one below half of the smallest a zero, each with the sign of the text, and the second result is 1: these are values, not errors. `-0` is the zero with the sign.
 - **How**: a number of at most 15 digits with a power of ten up to 22 is one multiplication or division of exact doubles. Any other is computed roughly in doubles and then compared, as whole numbers of any length, with the middle between that double and its neighbour, and moved until none is nearer. The whole numbers, limbs of 32 bits, are in the frame of the function (about 5 KiB); nothing is allocated and nothing is kept between calls, so tasks may call it at once. Up to 768 digits are kept; more are counted as one digit that is not 0, which rounds the same.
+- **Writing a double**: `numtext` gives the text with the fewest digits that `numdouble` reads as the same bits, and of those of that length the one nearest to the double, a tie to the even digit: at most 17 digits. The form is that of `repr` of Python, which JSON, C and `numdouble` read: a point among the digits or `.0` behind them (`0.1`, `3.0`, `-0.0`, `1234.5`), and a power of ten with a sign and at least two digits where it is below -4 or above 15 (`1e+16`, `1.5e-07`, `5e-324`). The text is never longer than 24 bytes and nothing is written behind its length. The digits are computed with whole numbers (Steele and White, as Burger and Dybvig wrote it), five of 40 limbs in the frame of the function, 1.6 KiB; nothing is allocated.
 - **A binary32** is `f8to4` of the result, which rounds a second time. A text that names the double a binary32 widens to, as a program prints one from that double, gives that binary32.
 - **Names**: the library owns every name that starts with `num`; a program has no `var` of such a name.
 
@@ -1438,7 +1474,7 @@ call putn sum                                                    # 8
 - **Depth**: arrays and objects may be nested 128 deep; a value nested deeper is no value. `jsonvalue` calls itself once a level, about 100 bytes of stack each.
 - **Names**: two members of one name are allowed, and `jsonget` returns the first. A name is compared by what it says, so `"\u0061"` is the name `a`.
 - **Numbers**: the bytes of a number are what `numdouble` takes, and `numint` if it has no fraction and no exponent; a number that fits neither a double nor 64 bits is still a value, and the program decides.
-- **Writing**: `jsonadds` writes a quote and a backslash with a backslash before them, a line feed, a carriage return and a tab as `\n`, `\r` and `\t`, any other byte below 0x20 as `\u00` and two digits, and every other byte as it is; the string is valid if the bytes are well-formed UTF-8, which it does not check. Braces, commas, `null` and a number the program has as text are added with `byadd`. There is no function that writes a double.
+- **Writing**: `jsonadds` writes a quote and a backslash with a backslash before them, a line feed, a carriage return and a tab as `\n`, `\r` and `\t`, any other byte below 0x20 as `\u00` and two digits, and every other byte as it is; the string is valid if the bytes are well-formed UTF-8, which it does not check. Braces, commas, `null` and a number the program has as text are added with `byadd`. A double is written by `numtext` of `lib/std/num.aiw` into 24 bytes of the program, which are then added the same way; an infinity and no number, which JSON cannot say, are the length 0.
 - **Names of the library**: it owns every name that starts with `json`; a program has no `var` of such a name.
 
 ## The algo library
@@ -1697,7 +1733,11 @@ call await g 0 as n     # the bytes read, or -62 after two seconds
 | `asyncconnect ip port` | an event whose result is a socket connected to that port of the IPv4 address `ip`, a number (`0x7f000001` is 127.0.0.1), or the error, after which there is no socket |
 | `asynclisten ip port` | a socket that listens there (`ip` 0: on every address; `port` 0: on a port the kernel chooses), with `SO_REUSEADDR`; the descriptor or a negative error number, at once |
 | `asyncport fd` | the port of a socket |
+| `asynclistenu p n` | a socket of the Unix domain that listens at the path of `n` bytes at `p`, for `asyncaccept` ([the service `listenu`](#rt)); the descriptor or a negative error number, at once |
+| `asyncconnectu p n` | an event whose result is a socket connected to the one that listens at that path, or the error, after which there is no socket. Such a connection is made or refused at once, so the event is done when it is returned |
+| `asyncask fd w f v` | an event whose result is what the function at the address `f` returns for `fd` and `v`: a function that asks the kernel and does not wait. While it returns -11 the event waits for the descriptor, to read if `w` is 0 and else to write, and the function is called again. For work that the library has no event for |
 | `asyncclose fd` | closes the descriptor, after ending the events that wait for it with the result -125; returns what `close` returns |
+| `asyncidle ns` | the wait for files is made of waits of `ns` nanoseconds from now on, or has no limit again with 0, as at the start: a thread that waits with no limit lets its processor go idle, and the first thing that comes pays for waking it. A wait is shorter where a timer is due before its end, so no timer is late by it. It costs processor time while nothing comes ([the service `pollns`](#rt)); Windows waits at least a millisecond |
 
 ```
 use "lib/async/task.aiw"
@@ -1721,6 +1761,26 @@ call asyncclose c
 - **Errors** are the kernel's, negated: -104 for a connection that was reset, -111 for a port where nobody listens, -9 for a descriptor that is none, -32 (`EPIPE`) for a write where nobody reads any more.
 - **No `SIGPIPE`**: the kernel sends that signal to a process that writes to a socket or a pipe whose other end is closed, and it ends a program that has not arranged otherwise. A write of this library gives the result -32 instead: a socket is written with `sendto` and `MSG_NOSIGNAL`; for a pipe the signal is blocked for the thread around the write and taken back if the write made it. What the program does with the signal elsewhere is not changed.
 - **The costs**: an event is a record of 128 bytes, used again; a descriptor is another, and 8 bytes in a table that is as long as the highest descriptor seen. An operation that the kernel does at once is one system call; one that waits is two, and its share of an `epoll_wait` that reports up to 64 descriptors.
+
+### A descriptor passed to another process
+
+`lib/async/pass.aiw`, used after the three files above, passes a descriptor over a Unix-domain stream or datagram socket, as a balancer does that accepts connections and hands each to a process that serves it.
+
+| Function | Does |
+|---|---|
+| `asyncsendfd fd d` | an event that is done, with the result 0, when the descriptor `d` was passed to the process at the other end of the socket `fd`; `d` stays open here |
+| `asyncrecvfd fd` | an event whose result is the next descriptor the other end passes, a descriptor of this process for the same open file, socket or pipe |
+
+```
+call asynclistenu "/tmp/served" as l
+await asyncaccept l as s
+await asyncrecvfd s as c
+await asyncread c b 512 as n
+```
+
+- They are the services `sendfd` and `recvfd` asked through `asyncask`, with their errors: -32 if the other end is closed, -9 for a descriptor that is none, -88 for a descriptor that is no socket, -95 for a socket of another domain or type, and -71 for bytes that came without a descriptor or for an empty datagram.
+- The runtime of Windows has neither service, so a program for Windows that uses the file is an `unknown service`; that is why the two are not in `lib/async/io.aiw`.
+- A descriptor that was received is the program's to close, with `asyncclose` once the library was given it.
 
 ### Work that holds a thread
 
@@ -1814,12 +1874,16 @@ await s
 | Function | Does |
 |---|---|
 | `httpcall q b` | an async function: sends the request of the 128 bytes at `q` and reads the response into the bytes buffer `b`; its result is the status, or a negative error |
+| `httpend q` | closes the connection that `httpcall` keeps for the request at `q`, if there is one; the result of the close, or 0 |
+| `httpword p n q m` | 1 if one of the words of `p n`, which commas and blanks are between, is `q m`, whatever the case: `close` in the value of a line `Connection` |
 | `httpfield p n q m` | the value of the header line of the name `q m` in the head `p n`, whatever the case of the name and without the blanks around it: address and length, or 0 and 0 |
 | `httphead p n` | the length of the head at the start of the bytes, with the empty line that ends it; 0 if that line is not there |
 | `httpstatus p n` | the status of the response with this head, or 0 |
 | `httpurl p n` | reads `http://` an IPv4 address or `localhost`, a port or not, a path or not: the address as a number, the port (80), the address and length of the path, and 1; or zeros and 0 |
 | `httpip p n` | reads an IPv4 address written with dots, or `localhost`: the number and 1, or 0 and 0 |
-| `httpbody fd b ms max eof`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too |
+| `httpbody fd b ms max eof`, `httpmore fd b ms` | async functions that read the body after a head, and more bytes, into a bytes buffer; the server uses them too. What was read behind the message is cut off |
+| `httprest fd b ms max eof keep` | `httpbody` that leaves what was read behind the message in the buffer, the start of the next one: `keep` is the address of 8 bytes that get the length of the head and the body (with 0 it is `httpbody`) |
+| `httphas p n name word` | 1 if a header line of that name in the head has the word, among words that commas and blanks are between and whatever the case of its letters, in whichever of the lines of the name: `close` in a second line `Connection` |
 | `httplimit h ms` | the handle to await in the place of `h` for it to take `ms` milliseconds at most; 0 if `h` is 0, which a caller looks at before it awaits |
 | `httpframe p n` | what the head says of the body, in one walk over its lines: 1 and the number of `Content-Length`, 2 and 0 for `Transfer-Encoding: chunked`, 0 and 0 with neither, or -71 and 0 for a head that is not to be read: a header line without a colon, a name of no bytes or with a blank or a byte that is no visible ASCII character (`Content-Length : 5`), a transfer coding that is not `chunked` alone or stands twice, a length that is no number, two lengths that differ, or a length and a transfer coding |
 
@@ -1836,6 +1900,7 @@ The request is 128 bytes that the caller owns, all zero to start with:
 | 96 | the milliseconds that the connect, the write and each read may take; 0 for no limit |
 | 104 | the most bytes a response may have; 0 for 64 MiB |
 | 112 | written by `httpcall`: the length of the head of the response |
+| 120 | 0 for a connection of its own for this request; 1 for a connection that is kept for the next, in which `httpcall` then writes what it holds |
 
 ```
 use "lib/std/io.aiw"
@@ -1861,8 +1926,9 @@ call print x+h len-h                # the body
 
 - **The response**: after a status of 200 to 599 the buffer holds the head, the status line and the header lines with the empty line, and after it the whole body as the server meant it: as many bytes as `Content-Length` says, the chunks of `Transfer-Encoding: chunked` put together, or everything up to the end of the connection. Two lines `Content-Length` that do not say the same number, a `Transfer-Encoding` other than `chunked` alone or on two lines, a `Content-Length` together with a `Transfer-Encoding`, a header line without a colon or with a blank before it (all of which `httpframe` finds in one walk over the head), and a status above 599, are -71: no other rule is taken in their place. A response `1xx` before the real one is passed over. A `HEAD`, a 204 and a 304 have no body.
 - **Errors** are a negative result, after which the buffer is not to be read: the error of the kernel for the socket (-111 nobody listens, -104 reset), -62 for a step above the limit, -71 (`EPROTO`) for an answer that is no HTTP or ends before it is whole, -90 (`EMSGSIZE`) for a head above 64 KiB, a response above the limit or a chunk whose size no body may have, -12 without memory. A limit of time that cannot be made cancels the step it was for, whose error is then -125.
-- **What it is not**: one connection a request (`Connection: close`), no TLS, no names (the address is a number), no redirects, no compression, no cookies. It is the client of a program that asks a service it knows, on the same machine or network.
-- **Cancelling** `httpcall` (`asynccancel`, or a limit of the program around it) ends it with -125 and leaves no connection open: the connect is kept by the task and asked for what it has, also when it was done and not yet taken.
+- **A connection that is kept**: a request makes a connection, says `Connection: close` and closes it after the response, unless the cell at 120 is 1. Then the connection is left open after a response that allows it, and the next `httpcall` with the same 128 bytes sends its request there, to the address and port the connection was made to. A response allows it if its body has a length or is in chunks, nothing came behind it, and the server did not say `Connection: close` in any of its lines of that name (one of HTTP/1.0 must say `keep-alive`); after any other response and after an error the connection is closed, and the next request makes one. A server closes a connection that was idle for long: that is found before a request is sent, by a read that would wait if the connection were open, and another is made. A connection that the server closes while the request is on its way is the error of that request, which is not sent a second time, since the server may have acted on it. One request at a time uses the 128 bytes, and `httpend q` closes what is kept when the program is done, which nothing else does.
+- **What it is not**: no TLS, no names (the address is a number), no redirects, no compression, no cookies. It is the client of a program that asks a service it knows, on the same machine or network.
+- **Cancelling** `httpcall` (`asynccancel`, or a limit of the program around it) ends it with -125 and leaves no connection open, a kept one neither: the connect is kept by the task and asked for what it has, also when it was done and not yet taken.
 - **Several at once**: `httpcall` is a task, so requests that are started and awaited later run together, each with its own request bytes and buffer.
 - **Names**: the library owns every name that starts with `http`; a program has no `var` of such a name.
 
@@ -1872,7 +1938,7 @@ call print x+h len-h                # the body
 
 | Function | Does |
 |---|---|
-| `httpdserve l f x` | an async function: accepts the connections of the listening socket `l` and, for each, reads one request, calls the handler at the address `f` with `x` and the request, and writes the response; its result is the error that ended the accepting |
+| `httpdserve l f x` | an async function: accepts the connections of the listening socket `l` and, for each, reads a request, calls the handler at the address `f` with `x` and the request, and writes the response, one request after the other while the connection is kept; its result is the error that ended the accepting |
 
 The handler is an async function of two values, the `x` of the program and the request, 136 bytes that are good until the handler is done:
 
@@ -1886,6 +1952,7 @@ The handler is an async function of two values, the `x` of the program and the r
 | 72 | the content type of the response, address and length: `text/plain` unless the handler stores another, bytes that stay good after it is done |
 | 88 | a bytes buffer, empty, to which the handler adds the body of the response |
 | 112 | the descriptor of the connection |
+| 120 | 0; a handler that stores another number has the connection closed after its response |
 
 ```
 use "lib/std/bytes.aiw"
@@ -1909,10 +1976,11 @@ await httpdserve l f 0          # until l is closed
 
 - **One task a connection**, so a handler that waits, for a file, a timer or a request of its own, keeps no other connection waiting. What it returns is not looked at, but for -125, the result of a task that was cancelled while it waited: the connection is then closed without a response.
 - **The server answers itself**, and calls no handler: 400 for what is no request of HTTP/1 or has a head that `httpframe` does not read (a header line without a colon or with a blank before it, two lengths that differ, a transfer coding other than `chunked`, a length and a transfer coding), 417 for an expectation other than `100-continue` (which it answers with `100 Continue` before it reads the body), 431 for a head above 64 KiB, 413 for a body above 16 MiB. A connection that ends, or sends nothing for 30 seconds, gets no answer.
-- **The response** has the status line, `Content-Type`, `Content-Length` and `Connection: close`, and the connection is closed after it: one request a connection. The answer to a `HEAD` has the length and not the body; a response of the status 204 or 304 is sent without the body, whatever the handler added, and a 204 without a length.
+- **The response** has the status line, `Content-Type` and `Content-Length`. The answer to a `HEAD` has the length and not the body; a response of the status 204 or 304 is sent without the body, whatever the handler added, and a 204 without a length.
+- **A connection is kept** after a response, for the next request of the client: one of HTTP/1.1 need not ask for it, and one of HTTP/1.0 asks with `Connection: keep-alive` and is told the same. A request that was read behind the one before it, written at once with it, is answered after it, also behind a body or chunks. The connection is closed, and the response says `Connection: close`, when the request says so (`close` among the words of its line `Connection`), when it is HTTP/1.0 and asks for nothing, when the handler stores a number at 120 of the request, and after every response the server answers itself. One that is kept and sends nothing for 30 seconds is closed with no answer, as one that never sent; there is no limit to the requests of a connection. The request, its buffer and the task are those of the connection, used again for each request.
 - **Without memory**: `httpdserve` ends with -12 when an accept or the task of a connection cannot be made, having closed the connection it had accepted; a handler whose task cannot be made is answered with 500. A response is written whole or not at all.
 - **Stopping**: `asyncclose l` ends `httpdserve` with -125. Connections that are open then are served to their end by their own tasks; `asyncrun` waits for them.
-- **What it is not**: no TLS, no connection that is kept, no routing: the handler looks at the method and the target.
+- **What it is not**: no TLS, no routing: the handler looks at the method and the target.
 - **Names**: the server owns every name that starts with `httpd`.
 
 ## Comments
@@ -1929,7 +1997,12 @@ ailc: lib/std/io.aiw:7: wrong operand count
 ailc: source too big
 ```
 
-After `ailc: ` comes the place: the line number, with the path of the file in front if the line is in a file that a `use` named, as the path was written there. Then the message, and for some messages the name it is about. The lines of each file count from 1. Messages that are not about a place have none.
+After `ailc: ` comes the place: the line number, with the path of the file in front if the line is in a file that a `use` named, as the path was written there. Then the message, and for some messages the name it is about. The lines of each file count from 1. Messages that are not about a place have none. A `duplicate name` whose first is a variable or a global name (`buf`, `data`, `var`, `const`) ends with `, first at ` and the place of that one, which is what to rename:
+
+```
+ailc: 9: duplicate name table, first at 2
+ailc: 4: duplicate name word, first at lib/words.aiw:7
+```
 
 A fault that can only be known when the whole source has been read is still reported where it was written: an undefined label, function or name at the line that uses it, a wrong count at the call, an invalid access at the load or store. Such faults are found after all the others, so a source with two faults may report the later line first.
 
@@ -1950,7 +2023,7 @@ Status 1 means the source is at fault; status 2 means the environment is.
 | `undefined variable` *name* | 1 | a name used as a value that is no variable of its scope at that line and that no `buf` or `data` declares anywhere in the source; a `var` or `const` used before its declaration |
 | `unassigned variable` *name* | 1 | a variable read on a way that may not have assigned it. Without a name: a jump back to a label that takes more variables as assigned than the jump has; see [Control flow](#control-flow) |
 | `too many variables` | 1 | a 65th variable name at top level or in one function, parameters and locals included |
-| `duplicate name` *name* | 1 | `buf`, `data`, `var` or `const` with a name already in use (inside a function, also by a top-level variable), `as` at top level with the name of a buffer, of data or of a `const`, `as` with the name of a local, a `local` with a name the function already uses, a parameter with the name of a `var`, a parameter named twice, a second `label` with the same name in one scope, or a second `fn` with the same name |
+| `duplicate name` *name*, or *name*`, first at `*place* | 1 | `buf`, `data`, `var` or `const` with a name already in use (inside a function, also by a top-level variable), `as` at top level with the name of a buffer, of data or of a `const`, `as` with the name of a local, a `local` with a name the function already uses, a parameter with the name of a `var`, a parameter named twice, a second `label` with the same name in one scope, or a second `fn` with the same name |
 | `undefined label` *name* | 1 | a jump to a label that is not defined at top level or in the same function as the jump |
 | `unknown service` *name* | 1 | an [`rt`](#rt) whose name is no service of the runtime, or a service that the runtime of the platform the compiler writes for does not have |
 | `undefined function` *name* | 1 | a `call`, `tail`, `ref` or `spawn` of a function that the program never defines; a `spawn` or `join` in a program without `lib/std/task.aiw`, with the name `spawn` or `join` |

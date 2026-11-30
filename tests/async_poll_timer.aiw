@@ -1,0 +1,35 @@
+# a timer while the wait for files has a limit (asyncidle) and an accept
+# waits: with waits of half a second a timer of 10 milliseconds ends
+# when it is due, not at the end of a wait, and with waits of a
+# hundredth of a millisecond, which a platform may make whole
+# milliseconds, 2,000 of them and so 2 seconds if each were waited, one
+# of 20 milliseconds ends neither early nor many times as late
+use "lib/std/io.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+call asynclisten 0x7f000001 0 as l
+call asyncaccept l as a
+call asyncidle 500000000
+call asyncclock as t0
+await asyncsleep 10 as s1
+call asyncclock as t1
+call asyncidle 10000
+await asyncsleep 20 as s2
+call asyncclock as t2
+call asyncidle 0
+call asynccancel a
+await a as r
+call asyncclose l
+call asyncrun as left
+call putn t1-t0>=10000000
+call putn t1-t0<250000000
+call putn t2-t1>=20000000
+call putn t2-t1<250000000
+call putn s1
+call putn s2
+call print " "
+call putn 0-r
+call print " "
+call putn left
+call print "\n"

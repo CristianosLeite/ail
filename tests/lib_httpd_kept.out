@@ -1,0 +1,135 @@
+# three requests, each sent when the one before was answered
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+
+GET /1 []
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 14
+
+POST /2 [abc]
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /3 []
+no response: 1
+# two requests written at once
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+
+GET /a []
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+# a request behind a body
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 16
+
+POST /a [hello]
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+# a request behind chunks and a trailer
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 16
+
+POST /a [abcde]
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+# close among other words
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /a []
+the end: 1
+# close in a second line Connection
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /a []
+the end: 1
+# HTTP/1.0 that asks to be kept in a second line
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: keep-alive
+
+GET /a []
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+# HTTP/1.0 that asks to be kept, then one that does not
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: keep-alive
+
+GET /a []
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+# a handler that closes
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 12
+Connection: close
+
+GET /bye []
+the end: 1
+# a request that is none, behind one that is
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+
+GET /a []
+HTTP/1.1 400 Bad Request
+Content-Type: text/plain
+Content-Length: 0
+Connection: close
+
+the end: 1
+# a HEAD and a 1.1 behind it
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 11
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
+the server ended with -125
+tasks that are not done: 0

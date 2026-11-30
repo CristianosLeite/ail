@@ -22,7 +22,7 @@ while i<rn
 	i+=1
 end
 loadb b+bn as z
-x=((d>2)&(rn>n)&same&(z==0))
+x=(((d>2)&(d<4096))&(rn>n)&same&(z==0))
 rt openat d "f" 65 420 as f
 rt fdpath f b 4096 as fn
 same=fn==rn+2

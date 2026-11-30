@@ -88,6 +88,12 @@ result is a value.
 | 63 | `lockfd` | descriptor | 0, or an error: the lock that `lock` takes of a file, taken for the file the descriptor is open on, which is held until the descriptor is closed or the process ends. It is not waited for: -11 says that a process has it, by `lock`, `trylock` or `lockfd`, this one too by another descriptor. -22 for what is no plain file. The descriptor is one opened to read or to write, and one that has the lock does not ask again |
 | 64 | `access` | address and length of a path, 1 to run or 4 to read | 0 if the process may do that with what is at the path, a link followed, or an error: -13 if it may not, -2 if nothing is there, -22 for another number. A directory that may be entered may be run. It says what is so when it is asked: a program that goes on to start or to open the file takes the answer of that too |
 | 65 | `temp` | | a descriptor of a new file with a name of its own, to read and to write, empty, or an error. It is in the directory of the system for temporary files, is made by this call and is never a file that was there, and stays until it is removed (`unlink`); `fdpath` gives its path. A program the process starts has it only as one of the three descriptors `start` is given, or opens it by that path |
+| 66 | `sockopt` | socket, the option, a number | 0, or an error: an option of the socket is set. The option 1 is that what is written goes out at once and is not held back to go with what is written next (`TCP_NODELAY`), on for a number that is not 0 and off for 0; -22 for another option, -88 for a descriptor that is no socket |
+| 67 | `listenu` | address and length of a path, most connections that wait | a socket of the Unix domain that listens at the path and does not wait, for `accept`, or an error. It makes the path, which must not be there (-98) and stays when the socket is closed: a program removes it with `unlink`, before it listens and when it is done. -36 for a path above 107 bytes, -22 for an empty one |
+| 68 | `connectu` | address and length of a path | a socket for a stream, connected to the one that listens at the path, that does not wait, or an error: -2 if nothing is at the path, -111 if nobody listens there, -11 if too many wait to be accepted; -36 and -22 as for `listenu`. It is read, written (`send`), watched and closed like a socket that `connect` connected |
+| 69 | `sendfd` | Unix-domain stream or datagram socket, descriptor | 0, or an error: the descriptor is passed to the process at the other end of the socket, which takes it with `recvfd`; it stays open here. With it goes one byte that `recvfd` takes. -11 if the socket takes nothing now, -9 for a descriptor that is none, -88 for one that is no socket, -32 if the other end is closed, -95 for a socket of another domain (TCP, UDP) or type. Linux alone |
+| 70 | `recvfd` | Unix-domain stream or datagram socket | a descriptor that the other end passed with `sendfd`, or an error. It is a descriptor of this process for the same open file, socket or pipe: the place in a file and whether it waits are shared with the one that was sent, and a program that `start` starts does not get it unless it is given. -11 if there is none now, -32 if the other end is closed, -71 for bytes that came without a descriptor, of which one is taken, for an empty datagram, and for a message with more than one descriptor, which are closed, as is, whatever the message, the descriptor of the process that sent, which the kernel adds for a socket that asked for it (`SO_PASSPIDFD`). A socket of another domain or type returns -95 before any message is read. Linux alone |
+| 71 | `pollns` | poller, address, most events (up to 64), nanoseconds or -1 | as `poll`, with the time in nanoseconds: a wait shorter than a millisecond. Linux before 5.11 and Windows wait the whole milliseconds that hold the time, more than 2^31-1 of them in several waits |
 
 The descriptors 0, 1 and 2 are the input, the output and the error
 output the process was started with. A path is its bytes, at most 4095,
@@ -452,8 +458,9 @@ Where a service cannot be on Windows what it is on Linux:
   its name, as on Linux, and the memory stays the file it was mapped
   from: so Windows 11 (build 26300, NTFS) did on 2026-11-27, also
   with the mapping in one process and the rename in another
-  (`rt_map_replace`). What an older Windows and Wine do is not known
-  here. Whether what `write` and `pwrite` write to the file afterwards
+  (`rt_map_replace`). Wine 10.0 refuses that rename with -13, so the
+  test is named in `tests/wine.skip`; what an older Windows does is
+  not known here. Whether what `write` and `pwrite` write to the file afterwards
   is in the memory, Windows does not say: its documents leave open
   that a view and `WriteFile` agree. On NTFS at that build it was
   there, which the test `rt_map_written` asks of Linux alone, and a
@@ -584,6 +591,22 @@ Where a service cannot be on Windows what it is on Linux:
   0600. A file of `temp` is on a disk, where one of `anon` on Linux
   is memory: a program that gives another program bytes by a path
   uses it where the other program cannot be given a descriptor.
+- `listenu` and `connectu` are the sockets of the Unix domain that
+  Windows has since Windows 10 (1803), by the same functions as the
+  other sockets: the path is a file of the file system, which
+  `unlink` removes. `connectu` connects before it tells the socket
+  not to wait, so the error of a path nobody listens at is that of
+  Windows for it (-111, or -5 for one the runtime has no number
+  for). The test `rt_unix` passed on Windows 11; it is named in
+  `tests/wine.skip`, since Wine 10.0 makes no such socket.
+- `pollns` waits whole milliseconds, as `poll` does: Windows is asked
+  with a time in them (`WSAPoll`), so a time below one is one.
+- `sendfd` and `recvfd` are not services of the runtime of Windows,
+  and a program for it that names one is an `unknown service`:
+  Windows passes a socket by the number of the process that is to
+  have it (`WSADuplicateSocket`) and a handle by `DuplicateHandle`
+  into a process that is known, which is another thing than a
+  descriptor sent to whoever is at the other end.
 - `lockfd` asks Windows for the byte that `lock` asks for, with the
   handle of the descriptor, and `become` lets go of it as of a lock
   of `lock`. The lock is of the file and not of its name: `open` and

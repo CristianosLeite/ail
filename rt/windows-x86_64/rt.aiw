@@ -2500,6 +2500,10 @@ fn rt_drain rt_h
 	jne rt_r 0xffffffff rt_more
 end
 
+# the most milliseconds one wait of WSAPoll takes; tests/win.sh
+# compiles a runtime with fewer
+const rt_pollmax 0x7fffffff
+
 # Wait at most rt_ms milliseconds, -1 for no limit, for up to rt_max
 # events, at most 64, and write each as 16 bytes at rt_out: 1 for may be
 # read, 2 for may be written or their sum, and the tag. How many there
@@ -2579,6 +2583,10 @@ fn rt_poll rt_ep rt_out rt_max rt_ms
 			if rt_x<rt_ms
 				rt_w=rt_ms-rt_x
 			end
+			# Windows takes 31 bits: the rest is waited in a later round
+			if rt_w>rt_pollmax
+				rt_w=rt_pollmax
+			end
 		end
 	end
 	store rt_a rt_p
@@ -2657,6 +2665,17 @@ fn rt_poll rt_ep rt_out rt_max rt_ms
 	call rt_clock as rt_x
 	jlt (rt_x-rt_t)/1000000 rt_ms rt_round
 	ret 0
+end
+
+# poll with the time in nanoseconds, a negative one for no limit.
+# Windows waits whole milliseconds: those that hold the time, however
+# many, since rt_poll waits more than Windows takes at once in rounds
+fn rt_pollns rt_ep rt_out rt_max rt_ns
+	rt_ms=-1
+	ifsgt rt_ns -1
+		rt_ms=(rt_ns+999999)/1000000
+	end
+	tail rt_poll rt_ep rt_out rt_max rt_ms
 end
 
 # A waker is a socket for single messages that is connected to itself:
@@ -3890,6 +3909,144 @@ fn rt_access rt_p rt_n rt_how
 	store rt_a rt_h
 	call rt_api rt_i_closehandle rt_a 1
 	ret rt_r
+end
+
+# set an option of a socket: rt_what 1 is that what is written goes out
+# at once (TCP_NODELAY), on unless rt_v is 0
+fn rt_sockopt rt_fd rt_what rt_v
+	local rt_a 40
+	local rt_o 8
+	if rt_what!=1
+		ret -22
+	end
+	if rt_fd>255
+		ret -9
+	end
+	loadb rt_state+4480+rt_fd as rt_k
+	ifz rt_k&1
+		ret -88
+	end
+	load rt_state+360+rt_fd*8 as rt_h
+	store rt_o rt_v!=0
+	store rt_a rt_h-1
+	store rt_a+8 6
+	store rt_a+16 1
+	store rt_a+24 rt_o
+	store rt_a+32 4
+	call rt_api rt_i_setsockopt rt_a 5 as rt_r
+	if rt_r&0xffffffff
+		tail rt_sockerror
+	end
+	ret 0
+end
+
+# the address of a socket of the Unix domain at rt_a, 112 bytes: the
+# family, the rt_n bytes of the path and a zero
+fn rt_unaddr rt_a rt_p rt_n
+	if rt_n>107
+		ret -36
+	end
+	ifz rt_n
+		ret -22
+	end
+	loadb rt_p as rt_c
+	ifz rt_c
+		ret -22
+	end
+	store2 rt_a 1
+	rt_i=0
+	while rt_i<rt_n
+		loadb rt_p+rt_i as rt_c
+		storeb rt_a+2+rt_i rt_c
+		rt_i+=1
+	end
+	storeb rt_a+2+rt_n 0
+	ret 0
+end
+
+# A socket of the Unix domain for a stream, as a descriptor that is
+# taken and is nothing yet, and its handle; or an error and 0. The
+# caller makes it one that does not wait and stores the handle.
+fn rt_unsock
+	local rt_a 32
+	call rt_wsa
+	call rt_newfd as rt_fd
+	ifslt rt_fd 0
+		ret rt_fd 0
+	end
+	store rt_a 1
+	store rt_a+8 1
+	store rt_a+16 0
+	call rt_api rt_i_socket rt_a 3 as rt_h
+	if rt_h==-1
+		call rt_sockerror as rt_r
+		store rt_state+360+rt_fd*8 0
+		ret rt_r 0
+	end
+	ret rt_fd rt_h
+end
+
+# the descriptor rt_fd is the socket rt_h, which does not wait, unless
+# rt_r is not 0: the socket is then closed and the result is the error
+# of the sockets
+fn rt_undone rt_fd rt_h rt_r
+	local rt_a 32
+	if rt_r&0xffffffff
+		call rt_sockerror as rt_r
+		store rt_a rt_h
+		call rt_api rt_i_closesocket rt_a 1
+		tail rt_unfd rt_fd rt_r
+	end
+	call rt_nowait rt_h
+	storeb rt_state+4480+rt_fd 1
+	store rt_state+360+rt_fd*8 rt_h+1
+	ret rt_fd
+end
+
+# a socket of the Unix domain that listens at the path, which it makes
+# and which must not be there, and does not wait
+fn rt_listenu rt_p rt_n rt_backlog
+	local rt_a 32
+	local rt_ad 112
+	call rt_unaddr rt_ad rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	call rt_unsock as rt_fd rt_h
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	store rt_a rt_h
+	store rt_a+8 rt_ad
+	store rt_a+16 110
+	call rt_api rt_i_bind rt_a 3 as rt_r
+	ifz rt_r&0xffffffff
+		store rt_a rt_h
+		store rt_a+8 rt_backlog
+		call rt_api rt_i_listen rt_a 2 as rt_r
+	end
+	tail rt_undone rt_fd rt_h rt_r
+end
+
+# a socket for a stream that is connected to the one that listens at
+# the path and does not wait. It is connected before it is told not to
+# wait: the other end is on this machine and is there or is not.
+fn rt_connectu rt_p rt_n
+	local rt_a 32
+	local rt_ad 112
+	call rt_unaddr rt_ad rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	call rt_unsock as rt_fd rt_h
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	store rt_a rt_h
+	store rt_a+8 rt_ad
+	store rt_a+16 110
+	call rt_api rt_i_connect rt_a 3 as rt_r
+	tail rt_undone rt_fd rt_h rt_r
 end
 
 label rt_go

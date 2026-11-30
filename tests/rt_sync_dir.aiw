@@ -27,6 +27,6 @@ rt close d
 rt unlink "build/tests/rt_sync_dir.d/sub/g" as u1
 rt rmdir "build/tests/rt_sync_dir.d/sub" as u2
 rt rmdir dir n as u3
-x=((d>2)&(s>2)&(s1==0))+((w==1)&(s2==0)&(r==0)&(s3==0))*2+((m==2)&(v==103))*4+(e==-9)*8
+x=(((d>2)&(d<4096))&((s>2)&(s<4096))&(s1==0))+((w==1)&(s2==0)&(r==0)&(s3==0))*2+((m==2)&(v==103))*4+(e==-9)*8
 x+=((u1==0)&(u2==0)&(u3==0))*16
 rt exit x

@@ -170,11 +170,13 @@ end
 # function: enter it as the next global name and return its entry
 fn newglob
 	call lvar as c
-	call nodup c
+	call vbase as p
+	call nodupat c p+c*16
 	call ltop as c
-	call nodup c
+	call nodupat c vars+c*16
 	call lbuf as c
-	call nodup c
+	call gent c as p
+	call nodupat c p
 	call gent nbufs as p
 	call putn p
 	ret p
@@ -383,12 +385,15 @@ end
 fn defv
 	call lbuf as c
 	jeq c -1 v
+	call gent c as c
+	load c as p
 	ifz infn
+		efirst=p
 		call edup
 	end
-	call gent c as c
 	load c+32 as c
 	jz c==1 v
+	efirst=p
 	call edup
 	label v
 	call lvar as i
