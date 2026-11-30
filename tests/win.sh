@@ -320,9 +320,10 @@ say win_ail $r
 # a long time of reap, threads that reap one child, and the number of
 # a child that was taken, and the services of the directory, the
 # executable, the lock, a program in place of the process and a group
-# of processes. One of them that does not compile fails the
+# of processes, and a timer under waits that Windows makes whole
+# milliseconds. One of them that does not compile fails the
 # suite; any other test that does not compile is left out
-always="rt_open_threads rt_poll_two rt_poll_shared rt_watch_close rt_reap_long rt_reap_many rt_reap_again rt_cwd rt_self rt_kind rt_chmod rt_pid rt_lock rt_become rt_group rt_group_fds rt_seek rt_stat rt_pwrite rt_fstat_dir rt_pwrite_threads rt_time rt_random rt_platform rt_trylock rt_map rt_map_replace rt_lock_device rt_anon rt_kill rt_openat rt_fdpath rt_lockfd rt_sync_dir rt_openat_look rt_openat_kept rt_access rt_temp rt_sockopt rt_pollns"
+always="rt_open_threads rt_poll_two rt_poll_shared rt_watch_close rt_reap_long rt_reap_many rt_reap_again rt_cwd rt_self rt_kind rt_chmod rt_pid rt_lock rt_become rt_group rt_group_fds rt_seek rt_stat rt_pwrite rt_fstat_dir rt_pwrite_threads rt_time rt_random rt_platform rt_trylock rt_map rt_map_replace rt_lock_device rt_anon rt_kill rt_openat rt_fdpath rt_lockfd rt_sync_dir rt_openat_look rt_openat_kept rt_access rt_temp rt_sockopt rt_pollns async_poll_timer"
 # each of them has to be a test the loop below finds and takes
 for t in $always; do
     why=
