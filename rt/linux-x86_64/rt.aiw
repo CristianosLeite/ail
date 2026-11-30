@@ -2499,4 +2499,75 @@ fn rt_sockopt rt_fd rt_what rt_v
 	ret rt_r
 end
 
+# the address of a socket of the Unix domain at rt_a, 112 bytes: the
+# family, the rt_n bytes of the path and a zero. 0, or an error: -36 for
+# a path above 107 bytes, -22 for one that is empty or starts with a
+# zero, which the kernel takes for a name that is no path
+fn rt_unaddr rt_a rt_p rt_n
+	if rt_n>107
+		ret -36
+	end
+	ifz rt_n
+		ret -22
+	end
+	loadb rt_p as rt_c
+	ifz rt_c
+		ret -22
+	end
+	store2 rt_a 1
+	rt_i=0
+	while rt_i<rt_n
+		loadb rt_p+rt_i as rt_c
+		storeb rt_a+2+rt_i rt_c
+		rt_i+=1
+	end
+	storeb rt_a+2+rt_n 0
+	ret 0
+end
+
+# a socket of the Unix domain that listens at the path, which it makes
+# and which must not be there, and does not wait: the descriptor, for
+# accept, or an error, -98 for a path that is there
+fn rt_listenu rt_p rt_n rt_backlog
+	local rt_a 112
+	call rt_unaddr rt_a rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	sys socket 1 0x80801 0 as rt_fd
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	sys bind rt_fd rt_a rt_n+3 as rt_r
+	ifz rt_r
+		sys listen rt_fd rt_backlog as rt_r
+	end
+	if rt_r
+		sys close rt_fd
+		ret rt_r
+	end
+	ret rt_fd
+end
+
+# a socket for a stream that is connected to the one that listens at
+# the path and does not wait: the descriptor, or an error, -2 for no
+# such path, -111 if nobody listens there, -11 if too many wait
+fn rt_connectu rt_p rt_n
+	local rt_a 112
+	call rt_unaddr rt_a rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	sys socket 1 0x80801 0 as rt_fd
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	sys connect rt_fd rt_a rt_n+3 as rt_r
+	if rt_r
+		sys close rt_fd
+		ret rt_r
+	end
+	ret rt_fd
+end
+
 label rt_go

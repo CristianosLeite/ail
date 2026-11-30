@@ -118,11 +118,14 @@ published; the seed 7, which had the runtime in C, is not.
   division where C multiplies (`allocs` lost 13% to that before its
   sizes were a mask).
 - [ ] Services the proof of concept of 2026-11-29 asked the kernel
-  for by number, which a program for Windows cannot: a socket of the
-  Unix domain that listens and one that connects, and a descriptor
+  for by number, which a program for Windows cannot: a descriptor
   passed to another process (`sendmsg` and `recvmsg` with
   `SCM_RIGHTS`). The option of a socket is the service `sockopt`
-  ([BACKLOG.md](BACKLOG.md)). Two things it asked for the same way
+  and the sockets of the Unix domain are `listenu` and `connectu`
+  ([BACKLOG.md](BACKLOG.md)); the test of those, `rt_unix`, is to
+  be run under Wine and then taken out of `tests/win.skip` or left
+  there with what Wine lacks, and `lib/async/io.aiw` has no function
+  that listens or connects by a path. Two things it asked for the same way
   were there already and are no part of this: a file mapped into
   memory is the services `seek`, `map` and `unmap` on both platforms
   ([runtime.md](runtime.md)), and `listen` sets `SO_REUSEADDR` on

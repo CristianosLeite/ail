@@ -1862,6 +1862,19 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `accept` gave, passes on Linux and, compiled for Windows, on
   Windows 11 itself; it is in the list `always` of `tests/win.sh`,
   which was not run, there being no Wine on the machine.
+- [x] Sockets of the Unix domain, the services `listenu` and
+  `connectu` (user, 2026-11-29; of the services a proof of concept
+  of that day asked the kernel for by number): `rt listenu path
+  backlog` gives a socket that listens at a path, which it makes,
+  and `rt connectu path` one that is connected to it; both do not
+  wait and are what `accept`, `send`, `read`, `watch` and `close`
+  take. The services 67 and 68. A path above 107 bytes is -36, an
+  empty one -22, one that is there -98 for `listenu`; the path stays
+  until it is removed. On Windows they are the same functions of
+  Winsock with the family of the Unix domain, which Windows has
+  since 1803. `tests/rt_unix.aiw` passes on Linux and, compiled for
+  Windows, on Windows 11 itself; it is named in `tests/win.skip`
+  until it was run under Wine, which was not on the machine.
 
 ## Messages of the compiler
 

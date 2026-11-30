@@ -3921,4 +3921,113 @@ fn rt_sockopt rt_fd rt_what rt_v
 	ret 0
 end
 
+# the address of a socket of the Unix domain at rt_a, 112 bytes: the
+# family, the rt_n bytes of the path and a zero
+fn rt_unaddr rt_a rt_p rt_n
+	if rt_n>107
+		ret -36
+	end
+	ifz rt_n
+		ret -22
+	end
+	loadb rt_p as rt_c
+	ifz rt_c
+		ret -22
+	end
+	store2 rt_a 1
+	rt_i=0
+	while rt_i<rt_n
+		loadb rt_p+rt_i as rt_c
+		storeb rt_a+2+rt_i rt_c
+		rt_i+=1
+	end
+	storeb rt_a+2+rt_n 0
+	ret 0
+end
+
+# A socket of the Unix domain for a stream, as a descriptor that is
+# taken and is nothing yet, and its handle; or an error and 0. The
+# caller makes it one that does not wait and stores the handle.
+fn rt_unsock
+	local rt_a 32
+	call rt_wsa
+	call rt_newfd as rt_fd
+	ifslt rt_fd 0
+		ret rt_fd 0
+	end
+	store rt_a 1
+	store rt_a+8 1
+	store rt_a+16 0
+	call rt_api rt_i_socket rt_a 3 as rt_h
+	if rt_h==-1
+		call rt_sockerror as rt_r
+		store rt_state+360+rt_fd*8 0
+		ret rt_r 0
+	end
+	ret rt_fd rt_h
+end
+
+# the descriptor rt_fd is the socket rt_h, which does not wait, unless
+# rt_r is not 0: the socket is then closed and the result is the error
+# of the sockets
+fn rt_undone rt_fd rt_h rt_r
+	local rt_a 32
+	if rt_r&0xffffffff
+		call rt_sockerror as rt_r
+		store rt_a rt_h
+		call rt_api rt_i_closesocket rt_a 1
+		tail rt_unfd rt_fd rt_r
+	end
+	call rt_nowait rt_h
+	storeb rt_state+4480+rt_fd 1
+	store rt_state+360+rt_fd*8 rt_h+1
+	ret rt_fd
+end
+
+# a socket of the Unix domain that listens at the path, which it makes
+# and which must not be there, and does not wait
+fn rt_listenu rt_p rt_n rt_backlog
+	local rt_a 32
+	local rt_ad 112
+	call rt_unaddr rt_ad rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	call rt_unsock as rt_fd rt_h
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	store rt_a rt_h
+	store rt_a+8 rt_ad
+	store rt_a+16 110
+	call rt_api rt_i_bind rt_a 3 as rt_r
+	ifz rt_r&0xffffffff
+		store rt_a rt_h
+		store rt_a+8 rt_backlog
+		call rt_api rt_i_listen rt_a 2 as rt_r
+	end
+	tail rt_undone rt_fd rt_h rt_r
+end
+
+# a socket for a stream that is connected to the one that listens at
+# the path and does not wait. It is connected before it is told not to
+# wait: the other end is on this machine and is there or is not.
+fn rt_connectu rt_p rt_n
+	local rt_a 32
+	local rt_ad 112
+	call rt_unaddr rt_ad rt_p rt_n as rt_r
+	if rt_r
+		ret rt_r
+	end
+	call rt_unsock as rt_fd rt_h
+	ifslt rt_fd 0
+		ret rt_fd
+	end
+	store rt_a rt_h
+	store rt_a+8 rt_ad
+	store rt_a+16 110
+	call rt_api rt_i_connect rt_a 3 as rt_r
+	tail rt_undone rt_fd rt_h rt_r
+end
+
 label rt_go

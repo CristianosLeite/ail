@@ -1,0 +1,66 @@
+# the sockets of the Unix domain: one that listens at a path, one that
+# connects to it, accept, and bytes both ways; a path that is there is
+# not listened at twice, nobody is at a path that was removed, and a
+# path above 107 bytes or an empty one is no address
+buf b 8
+buf long 120
+data path "build/tests/rt_unix.s"
+len path as n
+rt unlink path n
+rt listenu path n 16 as l
+rt listenu path n 16 as twice
+rt connectu path n as c
+i=0
+label again
+rt accept l as s
+if s==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp again
+	end
+end
+x=((l>2)&(l<4096))+(twice>-4096)*2+((c>2)&(c<4096))*4+((s>2)&(s<4096))*8
+# from the one that connected to the one that was accepted, and back
+rt send c "hi" as sent
+i=0
+label there
+rt read s b 8 as r
+if r==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp there
+	end
+end
+load2 b as v
+x+=((sent==2)&(r==2)&(v==0x6968))*16
+rt send s "you" as sent
+i=0
+label back
+rt read c b 8 as r
+if r==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp back
+	end
+end
+loadb b+2 as v
+x+=((sent==3)&(r==3)&(v==117))*32
+rt close s as c1
+rt close c as c2
+rt close l as c3
+rt unlink path n as u
+rt connectu path n as gone
+x+=((c1==0)&(c2==0)&(c3==0)&(u==0)&(gone>-4096))*64
+i=0
+while i<108
+	storeb long+i 97
+	i+=1
+end
+rt listenu long 108 16 as l1
+rt connectu long 108 as l2
+rt listenu long 0 16 as e1
+rt connectu long 0 as e2
+rt exit x+((l1==-36)&(l2==-36)&(e1==-22)&(e2==-22))*128
