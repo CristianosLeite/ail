@@ -6,7 +6,7 @@
 # processor says, with the byte set to 1, which keeps a statement from
 # its wide form, and with it 0 again, which has the processor asked
 # again. A long run gives the same number either way, and so does a
-# statement in a function that is compiled where it is called.
+# statement in a function of its own that is called twice.
 use "lib/std/io.aiw"
 buf a 140016
 buf b 140016
@@ -49,7 +49,10 @@ fn sbox q l h n
 	end
 	ret s
 end
-# a function short enough to be compiled where it is called
+# A statement in a function of one line: the call of its wide form is
+# written in both passes of the function and is one at the end. No
+# function with such a statement is compiled where it is called, the
+# code of the row alone being more than a body may have for that.
 fn near p q n
 	ssd2 p q n as x
 	ret x
