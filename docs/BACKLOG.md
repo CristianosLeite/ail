@@ -2199,3 +2199,20 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   Nehalem and ended by the instruction as a Haswell. Third, the
   grammar of ail-extensions for VS Code had neither `ssd2` nor
   `box2`: a pull request there.
+- [x] The second review of the pull request 50, at `b9ae2ea` (user,
+  2026-11-30, `REVIEW.md` again), three findings of its lowest rank,
+  a commit each. `rt_wide_form_runs` took what the processor has
+  from `/proc/cpuinfo`, which is of the machine and not of an
+  emulator a program runs under: it now writes an executable of its
+  own, a header of ELF and the instructions that ask, and runs it as
+  it runs the programs (`WIDE_RUN` names an emulator for both); it
+  passes on the machine and under `qemu-x86_64` as a Nehalem, a
+  Haswell and a Haswell without `xsave`. The function of
+  `tests/int_wide` was said to be compiled where it is called, which
+  no function with such a statement is, its row being more than the
+  160 bytes of such a body: the comments say what it checks, the
+  call of a wide form in both passes of a function. And the line
+  with the most code for its bytes is `box2 c c c c as x` with a
+  `const` of 64 bits, 286 for 18 where the document and the test had
+  one of 272: `tests/int_box2_fills_source` is 8 MiB of it, an
+  executable of 133,314,939 bytes, and `compiler.md` counts it.
