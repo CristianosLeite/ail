@@ -1,0 +1,47 @@
+# a message without a byte, which a socket of single messages takes:
+# recvfd refuses one with a descriptor beside it and leaves that
+# descriptor closed, refuses one with nothing beside it, and still says
+# of a stream whose other end is closed that it is
+buf m 56
+buf cm 32
+buf p 16
+buf q 16
+# the two lowest free descriptors, by dup, as one number
+fn free
+	sys 32 0 as d
+	sys 32 0 as e
+	sys close d
+	sys close e
+	ret d<<16|e
+end
+# a pair of sockets of the Unix domain for single messages
+sys 53 1 2 0 p as sp
+load4 p as a
+load4 p+4 as b
+call free as f0
+store m+32 cm
+store cm 20
+store4 cm+8 1
+store4 cm+12 1
+store4 cm+16 a
+store m+40 24
+sys sendmsg a m 0 as s1
+rt recvfd b as r1
+call free as f1
+store m+32 0
+store m+40 0
+sys sendmsg a m 0 as s2
+rt recvfd b as r2
+# a pair for a stream, one end closed
+sys 53 1 1 0 q as sq
+load4 q as c
+load4 q+4 as d
+sys close c as c0
+rt recvfd d as r3
+x=(sp==0)&(s1==0)&(r1==-71)&(f1==f0)
+x+=((s2==0)&(r2==-71))*2
+x+=((sq==0)&(c0==0)&(r3==-32))*4
+sys close a as c1
+sys close b as c2
+sys close d as c3
+rt exit x+((c1==0)&(c2==0)&(c3==0))*8

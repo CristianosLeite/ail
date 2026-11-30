@@ -1972,7 +1972,13 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `sendfd` refused on such a socket, whose 24 bytes held one record:
   `recvfd` now gives 2048 bytes, goes through every record and
   closes that descriptor whatever the message
-  (`tests/rt_recvfd_pidfd`, status 8 before).
+  (`tests/rt_recvfd_pidfd`, status 8 before). A third found that a
+  message without a byte, which a socket of single messages takes
+  with descriptors beside it, was said to be a closed end (-32)
+  before its records were looked at, and its descriptors left open:
+  the records are gone through first, and no byte is -32 only with
+  nothing beside it on a socket that is none of single messages
+  (`tests/rt_recvfd_empty`, status 12 before).
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the
