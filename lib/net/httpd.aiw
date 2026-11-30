@@ -245,17 +245,14 @@ async fn httpdconn httpdc httpdf httpdx
 	load httpdb as httpdp
 	load httpdz as httpdn
 	# kept unless the request says otherwise: "close" closes, and
-	# HTTP/1.0 is kept only for "keep-alive"
-	call httpfield httpdp httpdh "connection" as httpdg httpdk
+	# HTTP/1.0 is kept only for "keep-alive", in any line Connection
 	httpdo=httpdu==0
-	if httpdg
-		call httpword httpdg httpdk "close" as httpdr
-		if httpdr
-			httpdo=0
-		else
-			if httpdu
-				call httpword httpdg httpdk "keep-alive" as httpdo
-			end
+	call httphas httpdp httpdh "connection" "close" as httpdr
+	if httpdr
+		httpdo=0
+	else
+		if httpdu
+			call httphas httpdp httpdh "connection" "keep-alive" as httpdo
 		end
 	end
 	store httpdq httpdp

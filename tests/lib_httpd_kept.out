@@ -63,6 +63,28 @@ Connection: close
 
 GET /a []
 the end: 1
+# close in a second line Connection
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /a []
+the end: 1
+# HTTP/1.0 that asks to be kept in a second line
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: keep-alive
+
+GET /a []
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 10
+Connection: close
+
+GET /b []
+the end: 1
 # HTTP/1.0 that asks to be kept, then one that does not
 HTTP/1.1 200 OK
 Content-Type: text/plain

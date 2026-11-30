@@ -11,6 +11,8 @@ GET /o 200 [c3r2k] kept 0
 GET /e 200 [c4r1k] kept 0
 GET /f 200 [c5r1k] kept 0
 GET /a 200 [c6r1k] kept 1
+GET /m 200 [c6r2k] kept 0
+GET /a 200 [c7r1k] kept 1
 ended 010
-GET /a 200 [c7r1-] kept 0
+GET /a 200 [c8r1-] kept 0
 tasks that are not done: 0

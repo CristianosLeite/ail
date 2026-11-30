@@ -120,6 +120,8 @@ call raw "two requests written at once" "GET /a HTTP/1.1\x0d\n\x0d\nGET /b HTTP/
 call raw "a request behind a body" "POST /a HTTP/1.1\x0d\nContent-Length: 5\x0d\n\x0d\nhelloGET /b HTTP/1.1\x0d\nconnection: Close\x0d\n\x0d\n"
 call raw "a request behind chunks and a trailer" "POST /a HTTP/1.1\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n3\x0d\nabc\x0d\n2\x0d\nde\x0d\n0\x0d\nX: y\x0d\n\x0d\nGET /b HTTP/1.1\x0d\nConnection: close\x0d\n\x0d\n"
 call raw "close among other words" "GET /a HTTP/1.1\x0d\nConnection: TE, close\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "close in a second line Connection" "GET /a HTTP/1.1\x0d\nConnection: TE\x0d\nX: y\x0d\nConnection: close\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
+call raw "HTTP/1.0 that asks to be kept in a second line" "GET /a HTTP/1.0\x0d\nConnection:\x0d\nConnection: keep-alive\x0d\n\x0d\nGET /b HTTP/1.0\x0d\n\x0d\n"
 call raw "HTTP/1.0 that asks to be kept, then one that does not" "GET /a HTTP/1.0\x0d\nConnection: keep-alive\x0d\n\x0d\nGET /b HTTP/1.0\x0d\n\x0d\nGET /c HTTP/1.0\x0d\n\x0d\n"
 call raw "a handler that closes" "GET /bye HTTP/1.1\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"
 call raw "a request that is none, behind one that is" "GET /a HTTP/1.1\x0d\n\x0d\nhello\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n"

@@ -1,6 +1,7 @@
 # the client with a connection that is kept: requests that follow each
 # other go over one connection, also after a body in chunks, the
-# response to a HEAD and a 204; a response that says "close", one of
+# response to a HEAD and a 204; a response that says "close", in its
+# one line Connection or in the second of two, one of
 # HTTP/1.0, one with bytes behind its body and one whose body ends with
 # the connection leave none, and a connection that the server closed
 # after its response is found closed before the next request is sent.
@@ -68,10 +69,13 @@ async fn conn c id
 			call byadd w "HTTP/1.0 200 OK\x0d\nContent-Length: 5\x0d\n\x0d\n"
 			call byadd w bd 5
 		end
-		if (t==97)|(t==120)|(t==100)|(t==101)|(t==104)
+		if (t==97)|(t==120)|(t==100)|(t==101)|(t==104)|(t==109)
 			call byadd w "HTTP/1.1 200 OK\x0d\nContent-Length: 5\x0d\n"
 			if t==120
 				call byadd w "Connection: close\x0d\n"
+			end
+			if t==109
+				call byadd w "Connection: x\x0d\nServer: s\x0d\nConnection: y, close\x0d\n"
 			end
 			call byadd w "\x0d\n"
 			if t!=104
@@ -84,7 +88,7 @@ async fn conn c id
 		load w as p
 		load w+8 as m
 		await asyncwriteall c p m as x
-		if (t!=120)&(t!=100)&(t!=102)
+		if (t!=120)&(t!=100)&(t!=102)&(t!=109)
 			jmp next
 		end
 	end
@@ -155,6 +159,8 @@ call ask "/a" "GET"
 call ask "/o" "GET"
 call ask "/e" "GET"
 call ask "/f" "GET"
+call ask "/a" "GET"
+call ask "/m" "GET"
 call ask "/a" "GET"
 call httpend q as e
 load q+120 as v

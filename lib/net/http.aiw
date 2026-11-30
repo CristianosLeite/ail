@@ -227,6 +227,26 @@ fn httpfield httpp httpn httpq httpm
 	jmp line
 end
 
+# 1 if a header line of the name httpq httpm in the head of the httpn
+# bytes at httpp has the word httpw httpl (httpword), whichever of the
+# lines of that name it is: a list such as that of Connection may stand
+# in several lines, and "close" in a later one counts as in the first.
+fn httphas httpp httpn httpq httpm httpw httpl
+	httpe=httpp+httpn
+	label next
+	call httpfield httpp httpe-httpp httpq httpm as httpa httpk
+	ifz httpa
+		ret 0
+	end
+	call httpword httpa httpk httpw httpl as httpr
+	if httpr
+		ret 1
+	end
+	# httpfield passes over a first line: the rest of this one
+	httpp=httpa
+	jmp next
+end
+
 # the whole number of the httpn digits at httpp and 1, or 0 and 0 for
 # bytes that are not digits or are more than 18
 fn httpnum httpp httpn
@@ -1025,19 +1045,17 @@ async fn httpcall httpq httpb
 	end
 	store httpq+112 httph
 	# whether the server leaves the connection open: HTTP/1.1 unless it
-	# says "close", HTTP/1.0 only if it says "keep-alive"
+	# says "close", HTTP/1.0 only if it says "keep-alive", in any of its
+	# lines Connection
 	if httpo
 		loadb httpp+7 as httpc
 		httpo=httpc!=48
-		call httpfield httpp httph "connection" as httpa httpe
-		if httpe
-			call httpword httpa httpe "close" as httpr
-			if httpr
-				httpo=0
-			else
-				if httpc==48
-					call httpword httpa httpe "keep-alive" as httpo
-				end
+		call httphas httpp httph "connection" "close" as httpr
+		if httpr
+			httpo=0
+		else
+			if httpc==48
+				call httphas httpp httph "connection" "keep-alive" as httpo
 			end
 		end
 	end
