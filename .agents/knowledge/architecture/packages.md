@@ -135,6 +135,15 @@ The rest is the open section of `docs/TODO.md`.
   said its version and built a new package for Linux and for
   Windows; the archive for Windows was not unpacked and run. Its
   executables are not signed, which the notes of the release say.
+  **0.2.6** (user, 2026-11-30: "Pode fazer o merge do PR e publicar a
+  release v0.2.6 do AIL", of the pull request 47) is the first with
+  the services `sockopt`, `listenu`, `connectu`, `sendfd`, `recvfd`
+  and `pollns`, the statement `ssd2`, eight more names for `sys`,
+  `numtext`, kept connections of the HTTP server and client, and the
+  sockets of the Unix domain and `asyncidle` for tasks: a third
+  number, though `duplicate name` says more behind the name and a
+  server of `httpd` keeps a connection where it closed one; the
+  notes of the release say it.
 - A manifest is changed as text (`mfdrop` and lines added), not written
   again from what was read, so the comments of its author stay.
 

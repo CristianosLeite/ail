@@ -2024,6 +2024,21 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   computed; five cases of `tests/insn.cases` have the bytes that GNU
   `as` writes; six more programs of 200 numbers and 13,000 values
   each were compared once and not kept. ail-bench was not run.
+- [x] The version 0.2.6 of AIL (user, 2026-11-30: the pull request
+  47 merged and the release v0.2.6 published), the first with the
+  services `sockopt`, `listenu`, `connectu`, `sendfd`, `recvfd` and
+  `pollns`, with the statement `ssd2` and eight more names for `sys`,
+  with `numtext`, with a connection that `lib/net/httpd.aiw` and the
+  client of `lib/net/http.aiw` keep (`httprest`, `httphas`), with the
+  sockets of the Unix domain and `asyncidle` in `lib/async`, and with
+  a division by a written number as a multiplication: `Ailfile` says
+  it, and the tag `v0.2.6` is to name the merge of it, so that a
+  package asks for them with `ail 0.2.6`. A third number: what was
+  written before compiles and runs as it did, but that the message
+  `duplicate name` has `, first at` and a place behind the name of a
+  variable or a global name, and that a server of `httpd` keeps a
+  connection where it closed one. The release has two archives,
+  each with its `.sha256`.
 
 ## Messages of the compiler
 
