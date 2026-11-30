@@ -86,6 +86,9 @@ const rt_prctl 157
 const rt_setaffinity 203
 const rt_getdents 217
 const rt_epollwait 232
+# the most milliseconds one wait of epoll_wait takes; tests/rt.sh
+# compiles a runtime with fewer
+const rt_pollmax 0x7fffffff
 const rt_epollctl 233
 const rt_accept4 288
 const rt_pipe2 293
@@ -1013,8 +1016,8 @@ fn rt_pollns rt_ep rt_out rt_max rt_ns
 	if rt_r==-38
 		label rt_part
 		rt_w=rt_ms
-		if (rt_p!=0)&(rt_ms>0x7fffffff)
-			rt_w=0x7fffffff
+		if (rt_p!=0)&(rt_ms>rt_pollmax)
+			rt_w=rt_pollmax
 		end
 		sys rt_epollwait rt_ep rt_e rt_max rt_w as rt_r
 		if (rt_r==0)&(rt_w!=rt_ms)

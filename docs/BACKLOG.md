@@ -1035,7 +1035,10 @@ program that first needs them).
   waits milliseconds: Linux before 5.11 now waits it in parts and
   `rt_poll` of Windows gives a round no more than that
   (`tests/rt_pollns` asks for 2^62 nanoseconds with an event there;
-  the parts were run once with a limit of 5 milliseconds). The test
+  the parts were run once with a limit of 5 milliseconds, and are
+  run by `tests/rt.sh` and `tests/win.sh` since, which compile a
+  runtime with that limit, on Linux without `epoll_pwait2`, into a
+  compiler: `rt_pollns_in_parts`, `win_pollns_in_parts`). The test
   of the timer waits 10 microseconds at a time since then, 2,000
   whole milliseconds for the loop there was, and is one of those
   `tests/win.sh` always runs.

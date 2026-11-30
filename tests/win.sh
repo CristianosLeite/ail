@@ -45,6 +45,8 @@
 #   in an installation of tools/install.sh with the compiler and the
 #   formatter of Windows, must make a package, build it, run it, test
 #   it, check its format and clean it.
+# - A runtime whose wait holds 5 milliseconds must wait the 20 of
+#   tests/rt_pollns in rounds, as it waits a time of more than 2^31-1.
 # - The row of ccall in the target file must be the bytes the assembler
 #   wrote for its instructions (kept here as hex).
 # - The tests of tests/ that have no sys statement, that the compiler for
@@ -314,6 +316,25 @@ chmod +x $tmp/wp/bin/ail.exe $tmp/wp/lib/ail/*.exe 2> /dev/null
     [ ! -e build ] || exit 1
 ) || r=1
 say win_ail $r
+
+# a time that one wait of Windows does not hold is waited in rounds,
+# which no test can wait for as it is: a runtime whose wait holds 5
+# milliseconds is compiled into a compiler, and tests/rt_pollns, which
+# waits 20 milliseconds for nothing, must end with its status there
+r=0
+mkdir $tmp/parts
+sed 's/^const rt_pollmax .*/const rt_pollmax 5/' build/rt/windows-x86_64/rt.aiw > $tmp/parts/rt.aiw
+[ "$(diff build/rt/windows-x86_64/rt.aiw $tmp/parts/rt.aiw | grep -c '^>')" -eq 1 ] || r=1
+{ rt/source.sh rtsrc $tmp/parts/rt.aiw && rt/source.sh rttail rt/windows-x86_64/state.aiw; } > $tmp/parts/source.aiw || r=1
+build/ailc target=build/target/windows-x86_64 rt=$tmp/parts < compiler/ailc.aiw > $tmp/ailc-parts 2> /dev/null || r=1
+chmod +x $tmp/ailc-parts
+$tmp/ailc-parts < tests/rt_pollns.aiw > $tmp/pollns.exe 2> /dev/null || r=1
+want=$(cat tests/rt_pollns.code)
+timeout $limit wine $tmp/pollns.exe 2> /dev/null
+s=$?
+[ $s -eq $want ] || { timeout $limit wine $tmp/pollns.exe 2> /dev/null; s=$?; }
+[ $s -eq $want ] || r=1
+say win_pollns_in_parts $r
 
 # tests that are run whatever the count: threads that open at once,
 # pollers that share nothing or a waker, a watch and a close at once,

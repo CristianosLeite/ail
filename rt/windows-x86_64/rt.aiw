@@ -2500,6 +2500,10 @@ fn rt_drain rt_h
 	jne rt_r 0xffffffff rt_more
 end
 
+# the most milliseconds one wait of WSAPoll takes; tests/win.sh
+# compiles a runtime with fewer
+const rt_pollmax 0x7fffffff
+
 # Wait at most rt_ms milliseconds, -1 for no limit, for up to rt_max
 # events, at most 64, and write each as 16 bytes at rt_out: 1 for may be
 # read, 2 for may be written or their sum, and the tag. How many there
@@ -2580,8 +2584,8 @@ fn rt_poll rt_ep rt_out rt_max rt_ms
 				rt_w=rt_ms-rt_x
 			end
 			# Windows takes 31 bits: the rest is waited in a later round
-			if rt_w>0x7fffffff
-				rt_w=0x7fffffff
+			if rt_w>rt_pollmax
+				rt_w=rt_pollmax
 			end
 		end
 	end
