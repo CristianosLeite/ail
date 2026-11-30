@@ -29,11 +29,14 @@
 #
 # An event of an operation has these values:
 #   64  the record of its file
-#   72  kind: 1 read, 2 accept, 3 write, 4 write all, 5 connect
+#   72  kind: 1 read, 2 accept, 3 write, 4 write all, 5 connect, 6 a
+#       function that is asked and waits to read, 7 one that waits to
+#       write
 #   80  address and 88 length of the bytes
 #   96  next event of the list
 #  104  bytes written so far (kind 4); 1 once connect was called (kind 5)
-# For a connect 80 and 88 are the address and the port.
+# For a connect 80 and 88 are the address and the port, for a function
+# its address and the value it is called with behind the descriptor.
 buf asyncio 32
 buf asyncev 1024
 
@@ -89,7 +92,7 @@ fn asyncunlist asynch
 	load asynch+64 as asyncr
 	load asynch+72 as asynck
 	asynco=40
-	if asynck>2
+	if (asynck>2)&(asynck!=6)
 		asynco=56
 	end
 	asyncp=0
@@ -201,6 +204,9 @@ fn asynctry asynch
 			ret 2
 		end
 		asyncx=asyncfd
+	end
+	if asynck>5
+		callp asyncp asyncfd asyncn as asyncx
 	end
 	label asyncout
 	if asyncx==-11
@@ -348,7 +354,7 @@ fn asyncop asyncfd asynck asyncp asyncn
 	store asynch+96 0
 	store asynch+104 0
 	asynco=40
-	if asynck>2
+	if (asynck>2)&(asynck!=6)
 		asynco=56
 	end
 	load asyncr+asynco as asyncx
@@ -402,6 +408,17 @@ fn asyncaccept asyncfd
 	tail asyncop asyncfd 2 0 0
 end
 
+# "call asyncask fd w f v as h": an event whose result is what the
+# function at the address f returns for the descriptor and the value v.
+# The function asks the kernel and does not wait; while it returns -11
+# the event waits for the descriptor to be ready, to read if w is 0 and
+# else to write, behind the events that wait there, and the function is
+# called again then. For work on a descriptor that this file has no
+# event for.
+fn asyncask asyncfd asyncw asyncf asyncv
+	tail asyncop asyncfd 6+(asyncw!=0) asyncf asyncv
+end
+
 # "call asyncconnect ip port as h": an event whose result is a socket
 # connected to that port of the IPv4 address ip, a number (127.0.0.1 is
 # 0x7f000001), or an error, after which there is no socket
@@ -429,6 +446,29 @@ end
 fn asynclisten asyncip asyncport
 	rt listen asyncip asyncport 4096 as asyncfd
 	ret asyncfd
+end
+
+# "call asynclistenu p n as fd": a socket of the Unix domain that
+# listens at the path of n bytes at p, which it makes and which must not
+# be there. The descriptor, for asyncaccept, or an error, negated.
+fn asynclistenu asyncp asyncn
+	rt listenu asyncp asyncn 4096 as asyncfd
+	ret asyncfd
+end
+
+# "call asyncconnectu p n as h": an event whose result is a socket
+# connected to the one that listens at the path of n bytes at p, or an
+# error, after which there is no socket. Such a connection is made or
+# refused at once, so the event is done when it is returned; -11 says
+# that too many wait there to be accepted.
+fn asyncconnectu asyncp asyncn
+	call async 64 0 as asynch
+	ifz asynch
+		ret 0
+	end
+	rt connectu asyncp asyncn as asyncfd
+	call asyncfinish asynch asyncfd
+	ret asynch
 end
 
 # the port of the socket fd, or an error of the kernel, negated

@@ -1,0 +1,45 @@
+# a socket of the Unix domain among tasks: one task accepts at a path
+# and sends back what it reads, the code that is no task connects,
+# writes and reads; nothing is at a path that was removed
+use "lib/std/io.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+buf sb 16
+buf b 16
+data path "build/tests/async_unix.s"
+async fn serve l
+	await asyncaccept l as s
+	await asyncread s sb 16 as n
+	await asyncwriteall s sb n as w
+	call asyncclose s
+	ret w
+end
+len path as n
+rt unlink path n
+call asynclistenu path n as l
+call asynclistenu path n as twice
+call serve l as sv
+await asyncconnectu path n as c
+await asyncwriteall c "hello" as w
+await asyncread c b 16 as r
+await sv as back
+call asyncclose c
+call asyncclose l
+rt unlink path n as u
+await asyncconnectu path n as gone
+call asyncrun as left
+call putn (l>2)&(l<4096)
+call putn twice>-4096
+call putn (c>2)&(c<4096)
+call print " "
+call putn w
+call putn r
+call putn back
+call print " "
+call print b r
+call print " "
+call putn u
+call putn gone>-4096
+call putn left
+call print "\n"

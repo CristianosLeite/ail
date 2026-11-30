@@ -1888,6 +1888,21 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   them, and a program for it that names one is an `unknown service`
   ([runtime.md](runtime.md)). `tests/rt_sendfd.aiw` passes a file
   that was written and reads it through the descriptor received.
+- [x] The sockets of the Unix domain and the passing of a descriptor
+  for tasks (2026-11-29; what the services of that day left for
+  `lib/async`, where a program of tasks called them and watched the
+  sockets itself): `asynclistenu` and `asyncconnectu` of
+  `lib/async/io.aiw` listen and connect at a path, the first at once
+  and the second as an event that is done when it is returned, and
+  `asyncask` is an event for a function that asks the kernel without
+  waiting, called again when the descriptor is ready while it returns
+  -11 (kinds 6 and 7 of an event). `lib/async/pass.aiw` has
+  `asyncsendfd` and `asyncrecvfd` written with it, in a file of its
+  own since the runtime of Windows has neither service.
+  `tests/async_unix.aiw` echoes over a path, on Linux and, compiled
+  for Windows, on Windows 11 itself (named in `tests/win.skip` like
+  `rt_unix`); `tests/async_unix_pass.aiw` hands an accepted
+  connection of TCP to a task that waits for it.
 
 ## Messages of the compiler
 

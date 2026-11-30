@@ -118,15 +118,13 @@ published; the seed 7, which had the runtime in C, is not.
   division where C multiplies (`allocs` lost 13% to that before its
   sizes were a mask).
 - [ ] What the services of 2026-11-29 left (`sockopt`, `listenu`,
-  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): the test
-  of the sockets of the Unix domain, `rt_unix`, passed on Windows 11
-  and is to be run under Wine, then taken out of `tests/win.skip` or
-  left there with what Wine lacks; a descriptor passed to another
-  process is of Linux alone, and what Windows has for it
-  (`WSADuplicateSocket`, `DuplicateHandle`) wants the number of the
-  other process; `lib/async/io.aiw` has no function that listens or
-  connects by a path or passes a descriptor, so a program of tasks
-  calls the services and watches the sockets itself.
+  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): the
+  tests of the sockets of the Unix domain, `rt_unix` and
+  `async_unix`, passed on Windows 11 and are to be run under Wine,
+  then taken out of `tests/win.skip` or left there with what Wine
+  lacks; a descriptor passed to another process is of Linux alone,
+  and what Windows has for it (`WSADuplicateSocket`,
+  `DuplicateHandle`) wants the number of the other process.
 
 ## Statements on several integers
 

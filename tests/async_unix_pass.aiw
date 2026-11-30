@@ -1,0 +1,64 @@
+# a connection handed to a task over a socket of the Unix domain: the
+# task waits for a descriptor, gets the accepted end of a connection of
+# TCP, which the sender has closed by then, and reads from it what the
+# other end wrote. An event that waits for a descriptor is cancelled,
+# and a descriptor that is none is not sent.
+use "lib/std/io.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+use "lib/async/pass.aiw"
+buf b 16
+var got
+data path "build/tests/async_unix_pass.s"
+async fn serve l
+	await asyncaccept l as s
+	await asyncrecvfd s as g
+	got=g
+	await asyncread g b 16 as n
+	call asyncclose g
+	call asyncclose s
+	ret n
+end
+len path as n
+rt unlink path n
+call asynclistenu path n as l
+call serve l as sv
+call asynclisten 0x7f000001 0 as tl
+call asyncport tl as port
+await asyncconnect 0x7f000001 port as tc
+await asyncaccept tl as ta
+await asyncconnectu path n as u
+# the task is waiting for a descriptor by now
+await asyncsleep 20
+early=got
+call asyncrecvfd u as h
+call asynccancel h as off
+await h as none
+await asyncsendfd u ta as sent
+call asyncclose ta
+await asyncwriteall tc "passed" as w
+await sv as r
+await asyncsendfd u 4000 as bad
+call asyncclose tc
+call asyncclose tl
+call asyncclose u
+call asyncclose l
+rt unlink path n as un
+call asyncrun as left
+call putn early
+call putn sent
+call putn (got>2)&(got<4096)
+call print " "
+call putn w
+call putn r
+call print " "
+call print b r
+call print " "
+call putn off
+call putn 0-none
+call print " "
+call putn 0-bad
+call putn un
+call putn left
+call print "\n"

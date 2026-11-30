@@ -1709,6 +1709,9 @@ call await g 0 as n     # the bytes read, or -62 after two seconds
 | `asyncconnect ip port` | an event whose result is a socket connected to that port of the IPv4 address `ip`, a number (`0x7f000001` is 127.0.0.1), or the error, after which there is no socket |
 | `asynclisten ip port` | a socket that listens there (`ip` 0: on every address; `port` 0: on a port the kernel chooses), with `SO_REUSEADDR`; the descriptor or a negative error number, at once |
 | `asyncport fd` | the port of a socket |
+| `asynclistenu p n` | a socket of the Unix domain that listens at the path of `n` bytes at `p`, for `asyncaccept` ([the service `listenu`](#rt)); the descriptor or a negative error number, at once |
+| `asyncconnectu p n` | an event whose result is a socket connected to the one that listens at that path, or the error, after which there is no socket. Such a connection is made or refused at once, so the event is done when it is returned |
+| `asyncask fd w f v` | an event whose result is what the function at the address `f` returns for `fd` and `v`: a function that asks the kernel and does not wait. While it returns -11 the event waits for the descriptor, to read if `w` is 0 and else to write, and the function is called again. For work that the library has no event for |
 | `asyncclose fd` | closes the descriptor, after ending the events that wait for it with the result -125; returns what `close` returns |
 
 ```
@@ -1733,6 +1736,26 @@ call asyncclose c
 - **Errors** are the kernel's, negated: -104 for a connection that was reset, -111 for a port where nobody listens, -9 for a descriptor that is none, -32 (`EPIPE`) for a write where nobody reads any more.
 - **No `SIGPIPE`**: the kernel sends that signal to a process that writes to a socket or a pipe whose other end is closed, and it ends a program that has not arranged otherwise. A write of this library gives the result -32 instead: a socket is written with `sendto` and `MSG_NOSIGNAL`; for a pipe the signal is blocked for the thread around the write and taken back if the write made it. What the program does with the signal elsewhere is not changed.
 - **The costs**: an event is a record of 128 bytes, used again; a descriptor is another, and 8 bytes in a table that is as long as the highest descriptor seen. An operation that the kernel does at once is one system call; one that waits is two, and its share of an `epoll_wait` that reports up to 64 descriptors.
+
+### A descriptor passed to another process
+
+`lib/async/pass.aiw`, used after the three files above, passes a descriptor over a socket of the Unix domain, as a balancer does that accepts connections and hands each to a process that serves it.
+
+| Function | Does |
+|---|---|
+| `asyncsendfd fd d` | an event that is done, with the result 0, when the descriptor `d` was passed to the process at the other end of the socket `fd`; `d` stays open here |
+| `asyncrecvfd fd` | an event whose result is the next descriptor the other end passes, a descriptor of this process for the same open file, socket or pipe |
+
+```
+call asynclistenu "/tmp/served" as l
+await asyncaccept l as s
+await asyncrecvfd s as c
+await asyncread c b 512 as n
+```
+
+- They are the services `sendfd` and `recvfd` asked through `asyncask`, with their errors: -32 if the other end is closed, -9 for a descriptor that is none, -88 for a socket that is none, -71 for bytes that came without a descriptor.
+- The runtime of Windows has neither service, so a program for Windows that uses the file is an `unknown service`; that is why the two are not in `lib/async/io.aiw`.
+- A descriptor that was received is the program's to close, with `asyncclose` once the library was given it.
 
 ### Work that holds a thread
 
