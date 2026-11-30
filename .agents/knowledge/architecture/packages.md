@@ -143,7 +143,19 @@ The rest is the open section of `docs/TODO.md`.
   sockets of the Unix domain and `asyncidle` for tasks: a third
   number, though `duplicate name` says more behind the name and a
   server of `httpd` keeps a connection where it closed one; the
-  notes of the release say it.
+  notes of the release say it. It is released since 2026-11-30
+  (user, after the reviews of the pull request: "Pode mergear e
+  fazer a publicação da v0.2.6"; the agent merged it and published
+  the release at that word, having held both back at "Não publique
+  ainda" of the same day): the check of the pull request had passed
+  at `7430866`, the tag `v0.2.6` names the merge `f959f21`, and the
+  release has the two archives that `make dist` made in a clone at
+  that commit, each with its `.sha256`. The four files were taken
+  from the release again and the sums held. The archive for Linux,
+  unpacked, said its version; it built no package, and the archive
+  for Windows was not unpacked and run. `sendfd` and `recvfd` of
+  this version take a stream or datagram socket of the Unix domain
+  alone, -95 for any other, which the reviews came to.
 - A manifest is changed as text (`mfdrop` and lines added), not written
   again from what was read, so the comments of its author stay.
 
