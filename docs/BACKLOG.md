@@ -2170,3 +2170,32 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   checked: a processor that has AVX2 under a system that does not
   keep its registers, the one answer of `xgetbv` that no machine
   here gives; Windows itself; and ail-bench was not run.
+- [x] The review of the pull request 50 at `36066fd` (user,
+  2026-11-30, a file `REVIEW.md` that is no part of the repository),
+  three findings. The wide form stood whole at every statement, 249
+  bytes more for an `ssd2` and 257 for a `box2`, so that sources the
+  compiler took before, 420,000 lines of `ssd2 0 0 0 as x` and
+  300,000 of `box2 0 0 0 0 as x`, ended with `program too big`, and
+  the 16 bytes of output for one of source of `compiler.md` held no
+  more: a program now has each wide form once, behind the code that
+  asks the processor and before a `ret`, and a statement has 24
+  bytes for it, a test of the byte and a call (`wide`, `wfin`,
+  `wlast`). The two sources compile, to 92,010,316 and 78,630,324
+  bytes, and `tests/int_box2_fills_source` and
+  `tests/int_ssd2_fills_source` are 8 MiB of the lines with the most
+  code for their bytes, 15.1 and 14.2 for one. The call costs a run
+  that has no wide round: 60 million runs of 8 take 0.16 seconds for
+  `ssd2` and 0.18 for `box2`, where 0.14 and 0.16 to 0.17 with the
+  byte set to 1; with it the figures above are 0.18 to 0.19, 0.17
+  and 0.13 for `ssd2` and 0.21, 0.19 and 0.14 to 0.15 for `box2`
+  (the same machine and runs). Second, no test showed which form
+  ran, both giving one number: `tests/rt.sh` (`rt_wide_form_runs`)
+  makes the first instruction of a wide form in an executable one
+  that no processor has, and the program must end by it where
+  `/proc/cpuinfo` names AVX2 and the run has 16 elements, and
+  nowhere for a run of 15 or with the byte set to 1; with the jump
+  over the call made unconditional in the compiler the check fails,
+  and such an executable ran to its end under `qemu-x86_64` as a
+  Nehalem and ended by the instruction as a Haswell. Third, the
+  grammar of ail-extensions for VS Code had neither `ssd2` nor
+  `box2`: a pull request there.

@@ -16,6 +16,10 @@ var nbufs bsssz nlabels nfix infn topvars fnskip labbase fixbase cn cl
 var kwn kwl
 # wn, wl = the name of the statement at hand, if it has a wide form
 var wn wl
+# where the last call of each wide form is in the output, 0 for none, in
+# the order of wtab, and what it was when a function began
+buf wlast 64
+buf swlast 64
 # fnasy = 1 in an async function; asyn, asyl = the word async of it, the
 # name of the function that makes its task
 var fnasy asyn asyl
@@ -1242,6 +1246,7 @@ sir=ilr
 sik=ilk
 snf=nfuncs
 snr=nrefs
+call mv wlast swlast 64
 sde=dataend
 sdr=datarel
 snk=nchks
@@ -1420,6 +1425,7 @@ ilr=sir
 ilk=sik
 nfuncs=snf
 nrefs=snr
+call mv swlast wlast 64
 dataend=sde
 datarel=sdr
 nchks=snk
@@ -1608,6 +1614,7 @@ end
 if nblk
 	call eend
 end
+call wfin
 call cp exit0 3
 load rtfn+8 as r
 call ok r

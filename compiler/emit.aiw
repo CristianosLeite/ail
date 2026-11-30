@@ -754,9 +754,12 @@ end
 # row of wtab with its name (wn, wl): lea r9, [rip+rel32] with the address
 # of the byte of the runtime that says whether the processor has AVX2, a
 # use of the name wname, which the runtime declares behind the program,
-# so that its state is memory of the program; the code that reads the
-# byte and asks the processor if nobody has (wpre); jne rel32 over the
-# wide form; and the wide form. The name read last stays what it was.
+# so that its state is memory of the program; the table wsite, which
+# clears r8 and goes over a call if the byte is 1; and call rel32 of the
+# wide form, which wfin writes once for the program. Until then the
+# rel32 has where the one of the call before it to the same form is, 0
+# for none, and wlast where the last is. The name read last stays what
+# it was.
 fn wide
 	call eb 76
 	call eb 141
@@ -773,8 +776,9 @@ fn wide
 	nl=l
 	immpos=i
 	rtuse|=2
-	call cp wpre 106
+	call cp wsite 9
 	r=wtab
+	k=wlast
 	label a
 	loadb r as l
 	r+=1
@@ -784,13 +788,48 @@ fn wide
 	end
 	loadb r+l as c
 	r=r+l+1+c
+	k+=8
 	jmp a
 	label f
-	loadb r+l as c
-	call eb 15
-	call eb 133
+	call eb 232
+	load k as c
+	store k op-out
 	call e4 c
-	call cp r+l+1 c
+end
+# The wide forms that the program calls, each once, before its end and
+# with a jump over them: the table wpre, which reads the byte and asks
+# the processor if nobody has, jne rel32 over the code of the row of
+# wtab, that code, and ret. Every call of one gets its distance.
+fn wfin
+	r=wtab
+	k=wlast
+	label a
+	loadb r as l
+	jz l z
+	r=r+l+1
+	loadb r as c
+	load k as p
+	if p
+		call eb 233
+		call e4 c+113
+		t=op
+		call cp wpre 106
+		call eb 15
+		call eb 133
+		call e4 c
+		call cp r+1 c
+		call eb 195
+		while p
+			q=p+out
+			load4 q as n
+			store4 q t-q-4
+			p=n
+		end
+	end
+	r=r+c+1
+	k+=8
+	jmp a
+	label z
 end
 # the code of the statement, after checking its operand count; a call
 # also leaves room for its rel32 and is recorded

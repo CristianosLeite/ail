@@ -5,7 +5,8 @@
 # count up to 70 at addresses that are no multiple of 2: as the
 # processor says, with the byte set to 1, which keeps a statement from
 # its wide form, and with it 0 again, which has the processor asked
-# again. A long run gives the same number either way.
+# again. A long run gives the same number either way, and so does a
+# statement in a function that is compiled where it is called.
 use "lib/std/io.aiw"
 buf a 140016
 buf b 140016
@@ -47,6 +48,11 @@ fn sbox q l h n
 		n-=1
 	end
 	ret s
+end
+# a function short enough to be compiled where it is called
+fn near p q n
+	ssd2 p q n as x
+	ret x
 end
 fn pass
 	bad=0
@@ -137,3 +143,8 @@ box2 b a a 70003 as q
 call putn x
 call print " "
 call line (x==y)&(x==p)&(x==q)
+storeb rt_wide 0
+call near a+2 b+6 40 as x
+call near b+2 a+6 37 as y
+call sssd a b 77 as p
+call line x+y==p
