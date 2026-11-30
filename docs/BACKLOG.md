@@ -2216,3 +2216,12 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `const` of 64 bits, 286 for 18 where the document and the test had
   one of 272: `tests/int_box2_fills_source` is 8 MiB of it, an
   executable of 133,314,939 bytes, and `compiler.md` counts it.
+- [x] The third review of the pull request 50, at `4cb8d6d` (user,
+  2026-11-30, `REVIEW.md` again), one finding of its lowest rank:
+  `compiler.md` and `language.md` said that the output cannot fill
+  below the limit of the source, which was so of lines read once
+  and never of a call compiled in place, before the wide forms too.
+  The two documents say that the 128 MiB of output are a limit of
+  their own, and `tests/inline_fills_output` is the source of the
+  review, 990,000 calls of a function of 21 system calls, which
+  gets `program too big`.

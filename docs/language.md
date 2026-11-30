@@ -2073,7 +2073,7 @@ Status 1 means the source is at fault; status 2 means the environment is.
 | `cannot read file` *path* | 1 | the path of a `use` cannot be opened or read; the path is the one that was opened, with the directory of its [package](#packages) |
 | `unknown package` *name* | 1 | a `use` of `name:path` when no argument of the compiler names that package |
 | `source too big` | 1 | the source and the files it names with `use` are together larger than 8 MiB (8388608 bytes); no place |
-| `program too big` | 1 | the compiled code does not fit; with the source limit this cannot happen, and the message exists so that a mistake in that reckoning is an error and not a damaged program; no place |
+| `program too big` | 1 | the compiled code is more than 128 MiB. A source of lines that are each read once stays below that, 8 MiB of the line with the most code for its bytes too; one with very many calls of short functions, whose bodies are compiled where they are called, can reach it; no place |
 | `usage: ailc [name=directory]... < source > executable` | 2 | an argument of the compiler that names no [package](#packages), or a name given twice; no place |
 | `read error` | 2 | reading stdin failed; no place |
 | `write error` | 2 | writing the executable to stdout failed, a pipe closed by its reader included; no place |
