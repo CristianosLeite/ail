@@ -2642,17 +2642,37 @@ fn rt_fdmsg rt_m rt_v rt_c rt_b
 	store rt_m+48 0
 end
 
+# The type of a socket for descriptor passing, or an error.
+fn rt_fdtype rt_fd
+	local rt_v 16
+	store rt_v+8 4
+	sys rt_getsockopt rt_fd 1 3 rt_v rt_v+8 as rt_r
+	ifslt rt_r 0
+		ret rt_r
+	end
+	load4 rt_v as rt_type
+	if (rt_type!=1)&(rt_type!=2)
+		ret -95
+	end
+	ret rt_type
+end
+
 # Pass the descriptor rt_d to the process at the other end of the socket
 # of the Unix domain rt_fd, which gets a descriptor of its own for the
 # same open file, socket or pipe with recvfd; this one stays open. The
 # result is 0, or an error: -11 if the socket takes nothing now, -9 for
 # a descriptor that is none, -88 for one that is no socket, -32 if the
-# other end is closed
+# other end is closed, -95 for a socket type other than stream or
+# datagram
 fn rt_sendfd rt_fd rt_d
 	local rt_m 56
 	local rt_v 16
 	local rt_c 24
 	local rt_b 8
+	call rt_fdtype rt_fd as rt_type
+	ifslt rt_type 0
+		ret rt_type
+	end
 	call rt_fdmsg rt_m rt_v rt_c rt_b
 	# its length, of the socket (1), descriptors (1), and the one
 	store rt_c 20
@@ -2691,6 +2711,10 @@ fn rt_recvfd rt_fd
 	local rt_v 16
 	local rt_c 2048
 	local rt_b 8
+	call rt_fdtype rt_fd as rt_type
+	ifslt rt_type 0
+		ret rt_type
+	end
 	call rt_fdmsg rt_m rt_v rt_c rt_b
 	store rt_m+40 2048
 	sys rt_recvmsg rt_fd rt_m 0x40000000 as rt_r
@@ -2733,46 +2757,10 @@ fn rt_recvfd rt_fd
 	if rt_i
 		sys close rt_g
 	end
-	# no byte and nothing beside it is the end of a stream; a socket of
-	# single messages (SO_TYPE, 3, says 2) has no end, so there it is a
-	# message without its byte. One of messages in sequence (5) has
-	# both: it is the end if the other end sends no more (POLLHUP,
-	# POLLRDHUP) and no message waits. A look at the next one, not
-	# taken, says so: while the socket asks who sent (SO_PASSCRED, 16)
-	# every message has that beside it, which with no room for it is
-	# MSG_CTRUNC, and the end has not
-	ifz rt_r|rt_cn|(rt_fl&8)
-		store rt_c 0
-		store rt_c+8 4
-		sys rt_getsockopt rt_fd 1 3 rt_c rt_c+8
-		load4 rt_c as rt_k
-		if rt_k==5
-			store rt_c+16 0
-			store4 rt_c+16 rt_fd
-			store2 rt_c+20 0x2000
-			sys rt_poll7 rt_c+16 1 0
-			load2 rt_c+22 as rt_k
-			ifz rt_k&0x2010
-				ret -71
-			end
-			store rt_c+24 0
-			store rt_c+32 4
-			sys rt_getsockopt rt_fd 1 16 rt_c+24 rt_c+32
-			store rt_c 1
-			sys rt_setsockopt rt_fd 1 16 rt_c 4
-			store rt_m+40 0
-			store4 rt_m+48 0
-			sys rt_recvmsg rt_fd rt_m 0x42 as rt_r
-			load4 rt_m+48 as rt_fl
-			sys rt_setsockopt rt_fd 1 16 rt_c+24 4
-			if (rt_r==1)|(rt_fl&8)
-				ret -71
-			end
-			ret -32
-		end
-		if rt_k!=2
-			ret -32
-		end
+	# A zero-byte datagram is a message. On a stream, zero bytes
+	# with no ancillary data indicate EOF.
+	if (rt_type==1)&((rt_r|rt_cn|(rt_fl&8))==0)
+		ret -32
 	end
 	ret -71
 end

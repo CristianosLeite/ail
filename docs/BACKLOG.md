@@ -1981,18 +1981,10 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   before its records were looked at, and its descriptors left open:
   the records are gone through first, and no byte is -32 only with
   nothing beside it on a socket that is none of single messages
-  (`tests/rt_recvfd_empty`, status 12 before). A fourth found that
-  a socket of messages in sequence (`SOCK_SEQPACKET`), which takes a
-  message without a byte and has an end too, was told of the end for
-  such a message from an end that was open: there it is the end only
-  if the other end sends no more and the next message, looked at and
-  not taken, has no byte and nothing beside it (the same test,
-  status 15 before). A fifth found that such a look took a second
-  message without a byte for the end with a message of bytes behind
-  it: for the look the socket asks who sent (`SO_PASSCRED`), which
-  every message then has beside it and the end has not, so only a
-  message without a byte that is the last is the end (the same
-  test, status 191 before).
+  (`tests/rt_recvfd_empty`, status 12 before). The services in 0.2.6
+  accept stream and datagram sockets. They return -95 for other socket
+  types before sending or receiving. The test checks that a sequenced
+  packet stays queued when the service refuses the socket.
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the
