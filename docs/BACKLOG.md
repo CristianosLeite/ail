@@ -1987,7 +1987,12 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   such a message from an end that was open: there it is the end only
   if the other end sends no more and the next message, looked at and
   not taken, has no byte and nothing beside it (the same test,
-  status 15 before).
+  status 15 before). A fifth found that such a look took a second
+  message without a byte for the end with a message of bytes behind
+  it: for the look the socket asks who sent (`SO_PASSCRED`), which
+  every message then has beside it and the end has not, so only a
+  message without a byte that is the last is the end (the same
+  test, status 191 before).
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the

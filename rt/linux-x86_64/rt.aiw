@@ -2737,8 +2737,10 @@ fn rt_recvfd rt_fd
 	# single messages (SO_TYPE, 3, says 2) has no end, so there it is a
 	# message without its byte. One of messages in sequence (5) has
 	# both: it is the end if the other end sends no more (POLLHUP,
-	# POLLRDHUP) and no message with anything in it waits, which a
-	# look at the next one says without taking it
+	# POLLRDHUP) and no message waits. A look at the next one, not
+	# taken, says so: while the socket asks who sent (SO_PASSCRED, 16)
+	# every message has that beside it, which with no room for it is
+	# MSG_CTRUNC, and the end has not
 	ifz rt_r|rt_cn|(rt_fl&8)
 		store rt_c 0
 		store rt_c+8 4
@@ -2753,10 +2755,16 @@ fn rt_recvfd rt_fd
 			ifz rt_k&0x2010
 				ret -71
 			end
+			store rt_c+24 0
+			store rt_c+32 4
+			sys rt_getsockopt rt_fd 1 16 rt_c+24 rt_c+32
+			store rt_c 1
+			sys rt_setsockopt rt_fd 1 16 rt_c 4
 			store rt_m+40 0
 			store4 rt_m+48 0
 			sys rt_recvmsg rt_fd rt_m 0x42 as rt_r
 			load4 rt_m+48 as rt_fl
+			sys rt_setsockopt rt_fd 1 16 rt_c+24 4
 			if (rt_r==1)|(rt_fl&8)
 				ret -71
 			end

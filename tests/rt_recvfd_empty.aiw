@@ -3,8 +3,9 @@
 # descriptor closed, refuses one with nothing beside it, and still says
 # of a stream whose other end is closed that it is. A socket of messages
 # in sequence takes such a message too and has an end: the message is
-# refused while the other end is open or a message with a byte waits,
-# and the end is said when it is reached
+# refused while the other end is open or any message waits behind it,
+# also one without a byte with a byte behind that, and the end is said
+# when it is reached
 buf m 56
 buf u 16
 buf io 16
@@ -61,7 +62,29 @@ sys close g as c4
 rt recvfd h as r6
 rt recvfd h as r7
 rt recvfd h as r8
+# two messages without a byte, one with a byte, and the end closed
+sys 53 1 0x805 0 u as st
+load4 u as k
+load4 u+4 as l
+store m+24 0
+sys sendmsg k m 0 as s6
+sys sendmsg k m 0 as s7
+store m+24 1
+sys sendmsg k m 0 as s8
+sys close k as c6
+rt recvfd l as r9
+rt recvfd l as r10
+rt recvfd l as r11
+rt recvfd l as r12
+# who sent is asked no more than before
+store by 9
+store io 4
+sys 55 l 1 16 by io as go
+load4 by as pc
+sys close l as c7
 x=(sp==0)&(s1==0)&(r1==-71)&(f1==f0)
+x+=((st==0)&(s6==0)&(s7==0)&(s8==1)&(c6==0)&(r9==-71)&(r10==-71))*64
+x+=((r11==-71)&(r12==-32)&(go==0)&(pc==0)&(c7==0))*128
 x+=((ss==0)&(s3==0)&(r4==-71)&(r5==-11))*16
 x+=((s4==0)&(s5==1)&(c4==0)&(r6==-71)&(r7==-71)&(r8==-32))*32
 x+=((s2==0)&(r2==-71))*2
