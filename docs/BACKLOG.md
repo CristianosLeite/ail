@@ -2093,3 +2093,33 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `tests/int_ssd2` compares it with the loop for every count up to 40
   at 18 addresses and with what Python computed for runs of 70,000;
   its case of `tests/insn.cases` has the bytes of GNU `as`.
+- [x] The least squared distance from a point to a box, of integers
+  of 16 bits (user, 2026-11-30: the two statements of `TODO.md`
+  written): `box2 q l h n as x`, one number for a point and the two
+  corners of a box, the sum of the squares of what each element lacks
+  to be between the two of its place. A row of `optab` with four
+  operands, the code of `ssd2` with a third run: the point is brought
+  between the corners by `pmaxsw` and `pminsw`, and its difference to
+  that, without its sign, is squared and added as there; what is left
+  one at a time, with two `cmov`. An element is compared with the
+  larger of itself and the lower corner, then the smaller of that and
+  the upper one, so two runs that are no box have a result too, the
+  one of the loop in `language.md`. Measured before it was written
+  and after (Core i7-12700H, Linux 7.0, one processor by `taskset`,
+  three runs each, values at random so that a third fall on each side
+  of a box): 60 million boxes of 16 took 5.16 to 5.28 seconds in a
+  loop of AIL with two `if` and take 0.24 with the statement, 12
+  million of 100 took 6.15 to 6.18 and take 0.27, 1.5 million of 1024
+  took 7.47 to 7.53 and take 0.27 to 0.28. A C program (gcc 15.2,
+  `-O2`) took 0.60 to 0.61, 0.67 to 0.68 and 0.75 for a loop that gcc
+  made no vectors of, with `cmov`, and 0.22, 0.25 and 0.28 for the
+  same instructions written with intrinsics; one run of the nine of
+  the first was 1.50 and is left out. The loop of AIL is that slow
+  for its jumps, which random values make the processor guess wrong;
+  the proof of concept, whose values were not random, had 29
+  nanoseconds a box of 16 where this had 86. ail-bench was not run.
+  `tests/int_box2` compares it with the loop for every count up to 40
+  at 18 addresses, for a box, for one with its corners in each
+  other's place and for two runs that are none, and with what Python
+  computed for runs of 70,000; its case of `tests/insn.cases` has the
+  bytes of GNU `as`.

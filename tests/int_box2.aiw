@@ -1,0 +1,125 @@
+# box2 is the sum of the squares of what each of a run of integers of
+# 16 bits with a sign lacks to be between the two of its place in two
+# other runs, the least squared distance from a point to a box, which
+# the compiler takes eight at a time: what a loop of load2, two
+# comparisons, a subtraction and a multiplication gives, for every
+# count up to 40 at addresses that are no multiple of 2, with the lower
+# corner below the upper one, above it and wherever it falls, for runs
+# longer than what 32 bits count the sum of, and for the largest
+# distance there is, 65535, whose square 32 bits with a sign do not
+# hold. The numbers are what Python computed.
+use "lib/std/io.aiw"
+buf a 140016
+buf b 140016
+buf l 140016
+buf h 140016
+fn slow q l h n
+	s=0
+	while n
+		load2 q as x
+		load2 l as c
+		load2 h as y
+		x^=32768
+		c^=32768
+		y^=32768
+		if c<x
+			c=x
+		end
+		if c>y
+			c=y
+		end
+		d=x-c
+		s+=d*d
+		q+=2
+		l+=2
+		h+=2
+		n-=1
+	end
+	ret s
+end
+fn both q l h n v
+	box2 q l h n as x
+	call slow q l h n as y
+	box2 q+v-v l+v-v h+v-v n+v-v as z
+	ret (x!=y)+(z!=y)
+end
+fn line n
+	call putn n
+	call print "\n"
+end
+i=0
+t=1
+while i<140016
+	t=t*6364136223846793005+1442695040888963407
+	store2 a+i t>>40
+	t=t*6364136223846793005+1442695040888963407
+	store2 b+i t>>33
+	t=t*6364136223846793005+1442695040888963407
+	x=t>>40&65535
+	t=t*6364136223846793005+1442695040888963407
+	y=t>>33&65535
+	if (x^32768)>(y^32768)
+		c=x
+		x=y
+		y=c
+	end
+	store2 l+i x
+	store2 h+i y
+	i+=2
+end
+bad=0
+n=0
+while n<=40
+	o=0
+	while o<18
+		# a box, a box whose corners changed places, and two runs that
+		# are no box
+		call both a+o l+o*3 h+o*5 n 5 as r
+		bad+=r
+		call both a+o h+o*5 l+o*3 n 5 as r
+		bad+=r
+		call both a+o b+o*3 l+o*5 n 5 as r
+		bad+=r
+		o+=1
+	end
+	n+=1
+end
+call line bad
+box2 a l h 70003 as x
+call line x
+box2 b+2 l+10 h+6 69999 as x
+call line x
+box2 a h l 70003 as x
+call line x
+# a point in its box, and at each corner of it
+box2 l l h 70003 as x
+call putn x
+box2 h l h 70003 as x
+call putn x
+box2 a a a 70003 as x
+call line x
+# -32768 against a box that is 32767 alone, and the other way
+i=0
+while i<140016
+	store2 a+i 32768
+	store2 b+i 32767
+	i+=2
+end
+box2 a b b 70003 as x
+call line x
+box2 b+2 a+2 a+2 70003 as x
+call line x
+# between the least and the largest there is nothing to add
+box2 a a b 70003 as x
+call putn x
+box2 b a b 70003 as x
+call line x
+# no element
+box2 a b b 0 as x
+call line x
+# one
+box2 a b b 1 as x
+call putn x
+call print " "
+call both a b b 70003 1 as r
+call line r==0

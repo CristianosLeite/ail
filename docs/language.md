@@ -437,6 +437,40 @@ end
 
 Every pair of values is right, also -32768 against 32767, whose difference 16 bits do not hold and whose square 32 bits with a sign do not; the sum is of 64 bits, which no run that memory holds fills. Whole numbers have no order of adding to keep, so the compiler takes eight elements at a time (SSE2, which every x86-64 has) and the rest one at a time; a loop written out took 3.5 to 4 times as long for runs of 16, 100 and 1024. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
 
+### The distance to a box
+
+```
+box2 q l h n as x
+```
+
+`box2` is the bound of a search for nearest neighbours over vectors kept as integers of 16 bits, as `ssd2` is its distance. A box is two runs, its lower corner from the address `l` on and its upper corner from `h` on, and `q` is a point, each of `n` integers of 2 bytes read with their sign. `x` is the least that `ssd2` can give for `q` and any point of the box: where an element of `q` is below that of `l` the square of what it lacks to reach it, where it is above that of `h` the square of what it is beyond it, and nothing where it is between the two. A node of a tree, or a cluster, whose points are all in a box has none nearer than `x`, so a search that has a nearer one already reads none of them. It is the number this loop gives:
+
+```
+x=0
+while n
+	load2 q as a
+	load2 l as c
+	load2 h as b
+	a^=32768
+	c^=32768
+	b^=32768
+	if c<a
+		c=a
+	end
+	if c>b
+		c=b
+	end
+	d=a-c
+	x+=d*d
+	q+=2
+	l+=2
+	h+=2
+	n-=1
+end
+```
+
+The loop says what two runs that are no box give: an element is compared with the larger of itself and that of `l`, then with the smaller of that and that of `h`, so where `l` is above `h` it is the distance to `h`. Every three values are right, also -32768 against a box at 32767; the sum is of 64 bits. The compiler takes eight elements at a time and the rest one at a time, as for `ssd2`, and has no jump where the loop has two: 60 million boxes of 16 elements took 0.24 seconds where the loop above, on values that fall at random on either side of their box, took 5.2, and a loop of C without a jump 0.60. With `n` 0 the result is 0. The addresses need no alignment and are not checked; `as` is required.
+
 ### Atomic operations
 
 ```
