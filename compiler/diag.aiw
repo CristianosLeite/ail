@@ -1,29 +1,33 @@
 # ---- errors: one line on stderr, "ailc: <place>: <message> <name>", then
 # exit. Source problems exit 1, I/O problems 2. The place is the path of a
 # file read by use and a colon, if the fault is in one, and the line number;
-# it is taken from epos, or from the input cursor while that is zero.
+# it is taken from epos, or from the input cursor while that is zero. A
+# duplicate name whose first is a variable or a global name ends with
+# ", first at <place>", the place of that one (efirst).
 fn ew p n
 	rt write 2 p n
 end
-# print the message m of n bytes with its place and exit with status s
-fn die m n s
-	call ew "ailc: "
-	jeq epos -1 q
-	pos=ip
-	u=curunit
-	if epos
-		pos=epos
-		u=0
-		jlt pos mainend g
-		label a
-		u+=1
-		jgt u nuses q
-		load u*8+ustart-8 as c
-		jlt pos c a
-		load u*8+uendp-8 as c
-		jge pos c a
-		label g
+# the unit that holds the address pos of the source: 0 for the source from
+# stdin, 1 + the file of use, or -1 for none
+fn eunit pos
+	if pos<mainend
+		ret 0
 	end
+	u=0
+	label a
+	u+=1
+	if u>nuses
+		ret -1
+	end
+	load u*8+ustart-8 as c
+	jlt pos c a
+	load u*8+uendp-8 as c
+	jge pos c a
+	ret u
+end
+# print the place of the address pos in the unit u: the path of a file of
+# use and a colon, then the line number
+fn ewpos pos u
 	st=in
 	if u
 		load u*8+ustart-8 as st
@@ -61,12 +65,33 @@ fn die m n s
 	ln/=10
 	jnz ln t
 	call ew b e-b
-	call ew ": "
-	label q
+end
+# print the message m of n bytes with its place and exit with status s
+fn die m n s
+	call ew "ailc: "
+	if epos!=-1
+		pos=ip
+		u=curunit
+		if epos
+			pos=epos
+			call eunit pos as u
+		end
+		if u!=-1
+			call ewpos pos u
+			call ew ": "
+		end
+	end
 	call ew m n
 	if enamel
 		call ew " "
 		call ew ename enamel
+		if efirst
+			call eunit efirst as u
+			if u!=-1
+				call ew ", first at "
+				call ewpos efirst u
+			end
+		end
 	end
 	call ew "\n"
 	rt exit s
@@ -220,6 +245,14 @@ end
 # duplicate name unless the lookup result i is "not found"
 fn nodup i
 	ifz i==-1
+		call edup
+	end
+end
+# the same, and say where the first is: p is the entry of the table that
+# was found, whose first word is the address of its name in the source
+fn nodupat i p
+	ifz i==-1
+		load p as efirst
 		call edup
 	end
 end

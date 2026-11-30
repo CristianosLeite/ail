@@ -1813,3 +1813,20 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `rt_kill_nofd`, `rt_group_alone` and `rt_group_old` asked `(c>0)`
   alone, is asked to be below -4096 too, where the errors begin. No
   expected result changed.
+
+## Messages of the compiler
+
+- [x] `duplicate name` says where the first is (2026-11-29): for a
+  variable of the top level that had the name of a `data` or a `buf`
+  declared later the message had the name and the line of the second
+  alone, and the line of the first is what says what to rename. Where
+  the first is a variable or a global name, whose entry has the
+  address of its name in the source, the line ends with `, first at `
+  and its place, with the path in front for a file of `use`
+  (`ailc: 2: duplicate name b, first at 1`): `newglob` and `defv`
+  give that address to `die` in `efirst` (`nodupat`), and `die`
+  prints a place through `eunit` and `ewpos`, which were its own
+  lines. A second label or function, a parameter named twice and a
+  name that is a `local` say what they said. 29 expected messages
+  got the place; `tests/duplicate_first_in_use.aiw` has the first in
+  a file of `use`.

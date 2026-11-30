@@ -141,10 +141,3 @@ published; the seed 7, which had the runtime in C, is not.
   stayed 10 percent above the best of them (0.310 against 0.280 ms).
   That the difference is the search is a guess: the time of the
   search alone is to be measured against a C program first.
-
-## Messages of the compiler
-
-- [ ] `duplicate name` for a variable of the top level that has the
-  name of a `data` or a `buf` declared later says the name and the
-  line of the second alone (2026-11-29). The line of the first would
-  say what to rename.

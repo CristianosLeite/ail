@@ -1931,7 +1931,12 @@ ailc: lib/std/io.aiw:7: wrong operand count
 ailc: source too big
 ```
 
-After `ailc: ` comes the place: the line number, with the path of the file in front if the line is in a file that a `use` named, as the path was written there. Then the message, and for some messages the name it is about. The lines of each file count from 1. Messages that are not about a place have none.
+After `ailc: ` comes the place: the line number, with the path of the file in front if the line is in a file that a `use` named, as the path was written there. Then the message, and for some messages the name it is about. The lines of each file count from 1. Messages that are not about a place have none. A `duplicate name` whose first is a variable or a global name (`buf`, `data`, `var`, `const`) ends with `, first at ` and the place of that one, which is what to rename:
+
+```
+ailc: 9: duplicate name table, first at 2
+ailc: 4: duplicate name word, first at lib/words.aiw:7
+```
 
 A fault that can only be known when the whole source has been read is still reported where it was written: an undefined label, function or name at the line that uses it, a wrong count at the call, an invalid access at the load or store. Such faults are found after all the others, so a source with two faults may report the later line first.
 
@@ -1952,7 +1957,7 @@ Status 1 means the source is at fault; status 2 means the environment is.
 | `undefined variable` *name* | 1 | a name used as a value that is no variable of its scope at that line and that no `buf` or `data` declares anywhere in the source; a `var` or `const` used before its declaration |
 | `unassigned variable` *name* | 1 | a variable read on a way that may not have assigned it. Without a name: a jump back to a label that takes more variables as assigned than the jump has; see [Control flow](#control-flow) |
 | `too many variables` | 1 | a 65th variable name at top level or in one function, parameters and locals included |
-| `duplicate name` *name* | 1 | `buf`, `data`, `var` or `const` with a name already in use (inside a function, also by a top-level variable), `as` at top level with the name of a buffer, of data or of a `const`, `as` with the name of a local, a `local` with a name the function already uses, a parameter with the name of a `var`, a parameter named twice, a second `label` with the same name in one scope, or a second `fn` with the same name |
+| `duplicate name` *name*, or *name*`, first at `*place* | 1 | `buf`, `data`, `var` or `const` with a name already in use (inside a function, also by a top-level variable), `as` at top level with the name of a buffer, of data or of a `const`, `as` with the name of a local, a `local` with a name the function already uses, a parameter with the name of a `var`, a parameter named twice, a second `label` with the same name in one scope, or a second `fn` with the same name |
 | `undefined label` *name* | 1 | a jump to a label that is not defined at top level or in the same function as the jump |
 | `unknown service` *name* | 1 | an [`rt`](#rt) whose name is no service of the runtime, or a service that the runtime of the platform the compiler writes for does not have |
 | `undefined function` *name* | 1 | a `call`, `tail`, `ref` or `spawn` of a function that the program never defines; a `spawn` or `join` in a program without `lib/std/task.aiw`, with the name `spawn` or `join` |

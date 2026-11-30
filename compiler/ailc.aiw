@@ -144,8 +144,9 @@ var xmb xmx xmd xms
 # epos = where an error is: 0 for the input cursor, -1 for nowhere, else an
 # address in the source; ename, enamel = the name it is about, or 0;
 # mainend = end of the source from stdin; curunit = 0, or 1 + the file of
-# use being read
-var epos ename enamel mainend curunit
+# use being read; efirst = 0, or the address of the first of a duplicate
+# name
+var epos ename enamel mainend curunit efirst
 # the source limit of 8 MiB is in the sizes below: in holds one byte more,
 # out 16 times as much (see OUTSZ in stage0), and each table one entry for
 # every shortest line that makes one

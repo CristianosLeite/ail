@@ -72,7 +72,7 @@ Everything else is a function:
 |---|---|
 | `err`, `estmt`, `eplace`, ..., `erd`, `ewr` | one function per message: set the name or drop the place if the message wants that, and call `die`; a function cannot jump out, so every error is a call that does not return |
 | `die`, `ew` | print the line of an error from `epos`, `curunit` and the name in `ename`, and exit |
-| `ok`, `no`, `nodup` | syntax error unless a value is not zero, or is zero; duplicate name unless a lookup found nothing |
+| `ok`, `no`, `nodup`, `nodupat` | syntax error unless a value is not zero, or is zero; duplicate name unless a lookup found nothing, the second with the entry that was found, whose name is where the first is (`efirst`, which `die` prints as `, first at <place>` through `eunit` and `ewpos`, the functions that find the unit of an address and print its place) |
 | `pk`, `adv` | the byte at the input cursor, or 256 at the end of the input; advance the cursor |
 | `ochk` | report `program too big` unless the output buffer has room for what is emitted before the next check |
 | `low`, `dig`, `blank` | character classes |
@@ -513,7 +513,7 @@ For two keys with the same name, a different kind or scope always gives a differ
 
 ## Errors
 
-Every error ends the compiler through `die`, which writes one line to stderr in pieces: `ailc: `, the place, the message, the name, a line end.
+Every error ends the compiler through `die`, which writes one line to stderr in pieces: `ailc: `, the place, the message, the name, a line end; behind the name of a `duplicate name` whose first is a variable or a global name, `, first at ` and the place of the first.
 
 - **Message.** Each has a function of three lines (`err`, `estmt`, `eplace`, ...) that sets the name at fault in `ename` and `enamel` if the message has one, sets `epos` to -1 if it has no place, and calls `die` with the text and the exit status, 1, or 2 for `read error`, `write error` and `no memory`. A function cannot jump out, so every error is a call that does not return.
 - **Place.** `epos` says where: 0 means the input cursor, which is where parsing stopped, in the unit `curunit`; -1 means nowhere; any other value is an address in the source. The routines that run after a line was parsed set it from the name in the entry they work on: `resolve` for an undefined label, the loops of `fin` for calls and names, and for the access checks the position that `memchk` stored in the entry. For such an address `die` finds the unit whose bytes hold it (`mainend`, `ustart`, `uendp`).

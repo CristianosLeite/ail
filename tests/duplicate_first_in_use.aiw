@@ -1,0 +1,4 @@
+# the first of a duplicate name is in a file named by use: the message
+# says that file and its line
+use "tests/lib/twice.aiw"
+set 1 as word
