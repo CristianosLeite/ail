@@ -2659,7 +2659,12 @@ end
 # rt_fd passed with sendfd, as a descriptor of this process that a
 # program it starts does not get, or an error: -11 if there is none
 # now, -32 if the other end is closed, -71 for bytes that came without
-# a descriptor, of which one is taken
+# a descriptor or with more than one, of which one is taken. What the
+# kernel wrote beside the byte are descriptors that are open in this
+# process from then on, those of a message that is refused too, so they
+# are closed here: the 24 bytes hold two, the second where the first is
+# filled up to 8 bytes, and of more than fit the kernel closes the rest
+# itself and says so in the flags (MSG_CTRUNC, 8).
 fn rt_recvfd rt_fd
 	local rt_m 56
 	local rt_v 16
@@ -2673,13 +2678,25 @@ fn rt_recvfd rt_fd
 	ifz rt_r
 		ret -32
 	end
+	load rt_m+40 as rt_cn
+	load4 rt_m+48 as rt_fl
 	load rt_c as rt_n
 	load rt_c+8 as rt_k
-	if (rt_n!=20)|(rt_k!=0x100000001)
-		ret -71
+	# how many descriptors there are
+	rt_i=0
+	if (rt_cn>=20)&(rt_n>=20)&(rt_k==0x100000001)
+		rt_i=1+(rt_n>=24)
 	end
-	load4 rt_c+16 as rt_r
-	ret rt_r
+	if (rt_i==1)&(rt_fl&8==0)
+		load4 rt_c+16 as rt_r
+		ret rt_r
+	end
+	while rt_i
+		rt_i-=1
+		load4 rt_c+16+rt_i*4 as rt_d
+		sys close rt_d
+	end
+	ret -71
 end
 
 label rt_go

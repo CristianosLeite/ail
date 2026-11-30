@@ -1,0 +1,76 @@
+# a message with more than one descriptor is refused by recvfd and
+# leaves none of them open: after one with two, which fit in the room
+# recvfd gives, and one with three, of which the kernel closes one
+# itself, the lowest free descriptor is the one it was, and a message
+# of sendfd is taken after them
+buf m 56
+buf v 16
+buf cm 32
+buf b 8
+fn take s
+	i=0
+	label again
+	rt recvfd s as g
+	if g==-11
+		rt sleep 1000000
+		i+=1
+		if i<3000
+			jmp again
+		end
+	end
+	ret g
+end
+data path "build/tests/rt_recvfd_refuse.s"
+len path as n
+rt unlink path n
+rt listenu path n 16 as l
+rt connectu path n as c
+i=0
+label again
+rt accept l as s
+if s==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp again
+	end
+end
+# the lowest free descriptor, by dup
+sys 32 0 as low
+sys close low
+store v b
+store v+8 1
+store m+16 v
+store m+24 1
+store m+32 cm
+# two descriptors beside one byte: a length of 16 and 8, the socket
+# level and SCM_RIGHTS
+store cm 24
+store4 cm+8 1
+store4 cm+12 1
+store4 cm+16 l
+store4 cm+20 l
+store m+40 24
+sys sendmsg c m 0 as s2
+call take s as two
+sys 32 0 as d2
+sys close d2
+# three
+store cm 28
+store4 cm+24 l
+store m+40 32
+sys sendmsg c m 0 as s3
+call take s as three
+sys 32 0 as d3
+sys close d3
+rt sendfd c l as s1
+call take s as g
+rt close g as c0
+x=(s2==1)&(two==-71)&(d2==low)
+x+=((s3==1)&(three==-71)&(d3==low))*2
+x+=((s1==0)&(g==low)&(c0==0))*4
+rt close s as c1
+rt close c as c2
+rt close l as c3
+rt unlink path n as u
+rt exit x+((c1==0)&(c2==0)&(c3==0)&(u==0))*8

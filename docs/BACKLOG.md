@@ -1937,6 +1937,13 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   them, and a program for it that names one is an `unknown service`
   ([runtime.md](runtime.md)). `tests/rt_sendfd.aiw` passes a file
   that was written and reads it through the descriptor received.
+  A review of 2026-11-30 found that `recvfd` returned -71 for a
+  message it did not expect and left the descriptors of it open,
+  which a peer could send until the table was full: the 24 bytes
+  beside the byte hold two. They are now closed, and a message the
+  kernel cut (`MSG_CTRUNC`) is refused like one with two
+  (`tests/rt_recvfd_refuse`, which sends two and three with
+  `sendmsg` and failed before).
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the
