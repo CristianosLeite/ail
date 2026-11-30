@@ -6,4 +6,4 @@ kernel32.dll ExitProcess GetStdHandle WriteFile ReadFile CreateFileA CloseHandle
 ntdll.dll NtQueryInformationFile NtCreateFile RtlNtStatusToDosError NtOpenProcessToken NtQueryInformationToken NtQuerySecurityObject
 bcryptprimitives.dll ProcessPrng
 api-ms-win-core-synch-l1-2-0.dll WaitOnAddress WakeByAddressSingle WakeByAddressAll
-ws2_32.dll WSAStartup WSAGetLastError socket bind listen accept connect send recv closesocket ioctlsocket getsockname getsockopt WSAPoll
+ws2_32.dll WSAStartup WSAGetLastError socket bind listen accept connect send recv closesocket ioctlsocket getsockname getsockopt setsockopt WSAPoll

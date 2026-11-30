@@ -1849,6 +1849,19 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `rt_kill_nofd`, `rt_group_alone` and `rt_group_old` asked `(c>0)`
   alone, is asked to be below -4096 too, where the errors begin. No
   expected result changed.
+- [x] An option of a socket, the service `sockopt` (user, 2026-11-29;
+  one of the services a proof of concept of that day asked the
+  kernel for by number): `rt sockopt socket 1 n` sets or takes back
+  that what is written goes out at once (`TCP_NODELAY`), the service
+  66; another option is -22 and a descriptor that is no socket -88.
+  On Linux `setsockopt`, on Windows the function of that name, one
+  more in the import tables. `SO_REUSEADDR`, which the proof of
+  concept also set, is what `listen` sets on Linux before it binds
+  and is no option of this service. `tests/rt_sockopt.aiw`, on a
+  socket before it is connected, on one that listens and on one that
+  `accept` gave, passes on Linux and, compiled for Windows, on
+  Windows 11 itself; it is in the list `always` of `tests/win.sh`,
+  which was not run, there being no Wine on the machine.
 
 ## Messages of the compiler
 

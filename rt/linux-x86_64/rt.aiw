@@ -2485,4 +2485,18 @@ fn rt_access rt_p rt_n rt_how
 	ret rt_r
 end
 
+# set an option of a socket: rt_what 1 is that what is written goes out
+# at once and is not held back for more (TCP_NODELAY), on unless rt_v is
+# 0. The result is 0, or an error: -22 for another option, -88 for a
+# descriptor that is no socket
+fn rt_sockopt rt_fd rt_what rt_v
+	local rt_a 8
+	if rt_what!=1
+		ret -22
+	end
+	store rt_a rt_v!=0
+	sys rt_setsockopt rt_fd 6 1 rt_a 4 as rt_r
+	ret rt_r
+end
+
 label rt_go

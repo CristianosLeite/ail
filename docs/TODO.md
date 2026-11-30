@@ -119,13 +119,14 @@ published; the seed 7, which had the runtime in C, is not.
   sizes were a mask).
 - [ ] Services the proof of concept of 2026-11-29 asked the kernel
   for by number, which a program for Windows cannot: a socket of the
-  Unix domain that listens and one that connects, a descriptor passed
-  to another process (`sendmsg` and `recvmsg` with `SCM_RIGHTS`), and
-  an option of a socket (`setsockopt`, for `TCP_NODELAY`). Two things
-  it asked for the same way were there already and are no part of
-  this: a file mapped into memory is the services `seek`, `map` and
-  `unmap` on both platforms ([runtime.md](runtime.md)), and `listen`
-  sets `SO_REUSEADDR` on Linux before it binds.
+  Unix domain that listens and one that connects, and a descriptor
+  passed to another process (`sendmsg` and `recvmsg` with
+  `SCM_RIGHTS`). The option of a socket is the service `sockopt`
+  ([BACKLOG.md](BACKLOG.md)). Two things it asked for the same way
+  were there already and are no part of this: a file mapped into
+  memory is the services `seek`, `map` and `unmap` on both platforms
+  ([runtime.md](runtime.md)), and `listen` sets `SO_REUSEADDR` on
+  Linux before it binds.
 
 ## Statements on several integers
 
