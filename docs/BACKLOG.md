@@ -1919,6 +1919,20 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   for Windows, on Windows 11 itself (named in `tests/win.skip` like
   `rt_unix`); `tests/async_unix_pass.aiw` hands an accepted
   connection of TCP to a task that waits for it.
+- [x] The services of 2026-11-27, 2026-11-28 and 2026-11-29 under
+  Wine (2026-11-29, left by each of them, Wine not being there):
+  with Wine 10.0 on the machine, `tests/win.sh all` ran 622 tests
+  and three failed, none by a fault of the runtime. `rt_unix` and
+  `async_unix`: Wine makes no socket of the Unix domain.
+  `rt_map_replace`: Wine refuses the rename over a file that is
+  mapped (-13), which Windows 11 does. Those three are named in
+  `tests/wine.skip`, a list that `tests/win.sh` reads only where
+  `uname -s` says Linux, so that Windows itself runs them; the two
+  of the sockets left `tests/win.skip`. `win_private` is skipped
+  there too: under a Linux of Windows `icacls.exe` is found, the one
+  of Windows, which says nothing of a file Wine made. `win_ail`
+  failed once in six runs, in the one that ran every test, and was
+  not looked into.
 
 ## Messages of the compiler
 

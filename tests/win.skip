@@ -42,7 +42,3 @@ rt_reap_wide
 rt_map_written
 # the modes of Linux, which chmod does not set on Windows
 rt_openat_mine
-# sockets of the Unix domain: it passes on Windows 11 (2026-11-29), and
-# was never run under Wine, which may not have them
-rt_unix
-async_unix

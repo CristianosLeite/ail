@@ -1,0 +1,11 @@
+# Tests that tests/win.sh runs on Windows and not under Wine, with what
+# Wine 10.0 does otherwise. A test named here still counts where one in
+# twenty is taken, so the others are the same on both.
+#
+# sockets of the Unix domain, which Wine does not make (the socket is
+# refused); they pass on Windows 11 (2026-11-29)
+rt_unix
+async_unix
+# a file that is mapped cannot be given up for another of its name:
+# the rename is -13 under Wine, and is done on Windows 11
+rt_map_replace

@@ -90,10 +90,9 @@ published; the seed 7, which had the runtime in C, is not.
   program, then the test suite. Windows is done as far as Wine shows
   ([BACKLOG.md](BACKLOG.md)): its compiler, its fixed point, every
   service, 579 tests, and on Windows 11 itself, where `tests/win.sh`
-  passed with 607 tests on 2026-11-27 ([BACKLOG.md](BACKLOG.md)). Left
-  there: what the tests of faults are to expect, the six services of
-  2026-11-27 and the five of 2026-11-28 under Wine, and the command
-  `ail`, which builds and tests a package for Windows from Linux
+  passed with 607 tests on 2026-11-27 ([BACKLOG.md](BACKLOG.md)), and
+  under Wine 10.0 with every service on 2026-11-29. Left there: what
+  the tests of faults are to expect, and the command `ail`, which builds and tests a package for Windows from Linux
   since 2026-11-28 (`--target`, [cli.md](cli.md)) and runs on
   Windows itself since the same day ([BACKLOG.md](BACKLOG.md)); its
   tests there are one check of `tests/win.sh`, where `tests/cli.sh`
@@ -119,13 +118,10 @@ published; the seed 7, which had the runtime in C, is not.
   division where C multiplies (`allocs` lost 13% to that before its
   sizes were a mask).
 - [ ] What the services of 2026-11-29 left (`sockopt`, `listenu`,
-  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): the
-  tests of the sockets of the Unix domain, `rt_unix` and
-  `async_unix`, passed on Windows 11 and are to be run under Wine,
-  then taken out of `tests/win.skip` or left there with what Wine
-  lacks; a descriptor passed to another process is of Linux alone,
-  and what Windows has for it (`WSADuplicateSocket`,
-  `DuplicateHandle`) wants the number of the other process.
+  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): a
+  descriptor passed to another process is of Linux alone, and what
+  Windows has for it (`WSADuplicateSocket`, `DuplicateHandle`) wants
+  the number of the other process.
 
 ## Statements on several integers
 

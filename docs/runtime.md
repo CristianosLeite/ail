@@ -457,8 +457,9 @@ Where a service cannot be on Windows what it is on Linux:
   its name, as on Linux, and the memory stays the file it was mapped
   from: so Windows 11 (build 26300, NTFS) did on 2026-11-27, also
   with the mapping in one process and the rename in another
-  (`rt_map_replace`). What an older Windows and Wine do is not known
-  here. Whether what `write` and `pwrite` write to the file afterwards
+  (`rt_map_replace`). Wine 10.0 refuses that rename with -13, so the
+  test is named in `tests/wine.skip`; what an older Windows does is
+  not known here. Whether what `write` and `pwrite` write to the file afterwards
   is in the memory, Windows does not say: its documents leave open
   that a view and `WriteFile` agree. On NTFS at that build it was
   there, which the test `rt_map_written` asks of Linux alone, and a
@@ -596,8 +597,7 @@ Where a service cannot be on Windows what it is on Linux:
   not to wait, so the error of a path nobody listens at is that of
   Windows for it (-111, or -5 for one the runtime has no number
   for). The test `rt_unix` passed on Windows 11; it is named in
-  `tests/win.skip`, since Wine was not there to try whether it has
-  such sockets.
+  `tests/wine.skip`, since Wine 10.0 makes no such socket.
 - `sendfd` and `recvfd` are not services of the runtime of Windows,
   and a program for it that names one is an `unknown service`:
   Windows passes a socket by the number of the process that is to

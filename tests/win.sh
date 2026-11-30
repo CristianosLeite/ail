@@ -50,7 +50,9 @@
 # - The tests of tests/ that have no sys statement, that the compiler for
 #   Windows compiles and that tests/win.skip does not name must give
 #   their output and status there too: one in twenty of them, or with
-#   "all" every one, which takes a few minutes.
+#   "all" every one, which takes a few minutes. Where Wine runs them,
+#   on Linux, those that tests/wine.skip names are left out too: what
+#   Windows does and Wine does not.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 wc=build/ailc-windows-x86_64
@@ -64,6 +66,9 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 fail=0
 limit=20
+# Wine on Linux, or Windows itself with a command of that name
+wine=0
+[ "$(uname -s)" = Linux ] && wine=1
 
 say() {
     if [ "$2" -eq 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
@@ -204,8 +209,9 @@ fi
 
 # what openat makes with 0x1000000 is the user's alone: in a directory
 # that hands down a right to read to everybody (S-1-1-0), which icacls
-# of Windows sets and says; skipped where there is no icacls, as under
-# Wine. A thing made without the flag has the entry of everybody (WD),
+# of Windows sets and says; skipped where there is no icacls, and under
+# Wine, where the icacls a Linux of Windows finds knows nothing of what
+# Wine made. A thing made without the flag has the entry of everybody (WD),
 # one made with it has one entry, for one user, and is protected (P),
 # and what is made in such a directory has that entry handed down (ID).
 # What is opened with the flag must be the user's alone to change: a
@@ -217,7 +223,7 @@ fi
 r=0
 # whoami of Windows, beside its icacls: another whoami.exe may be found first
 who=$(dirname "$(command -v icacls.exe 2> /dev/null)" 2> /dev/null)/whoami.exe
-if command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
+if [ $wine -eq 0 ] && command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
     $wc < tests/win/private.aiw > $tmp/private.exe || r=1
     rm -rf $tmp/pv
     mkdir -p $tmp/pv
@@ -239,7 +245,7 @@ if command -v icacls.exe > /dev/null 2>&1 && [ -x "$who" ]; then
     case "$(acl $tmp/pv/dir in)" in 'D:(A;ID;FA;;;S-1-'*')('*) r=1 ;; 'D:(A;ID;FA;;;S-1-'*')') ;; *) r=1 ;; esac
     say win_private $r
 else
-    echo "skip win_private (no icacls or no whoami)"
+    echo "skip win_private (Wine, or no icacls or no whoami)"
 fi
 
 # a package built and tested for Windows by the command ail
@@ -334,6 +340,7 @@ for f in tests/*.out; do
     grep -q '^[[:space:]]*sys ' tests/$t.aiw && continue
     grep -q "^$t\$" tests/win.skip && continue
     n=$((n + 1))
+    [ $wine -eq 1 ] && grep -q "^$t\$" tests/wine.skip && continue
     must=0
     case " $always " in *" $t "*) must=1 ;; *) [ "${1:-}" = all ] || [ $((n % 20)) -eq 0 ] || continue ;; esac
     if ! $wc < tests/$t.aiw > $tmp/t.exe 2> $tmp/cerr; then
