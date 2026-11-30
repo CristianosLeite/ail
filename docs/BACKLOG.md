@@ -1984,7 +1984,11 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   (`tests/rt_recvfd_empty`, status 12 before). The services in 0.2.6
   accept stream and datagram sockets. They return -95 for other socket
   types before sending or receiving. The test checks that a sequenced
-  packet stays queued when the service refuses the socket.
+  packet stays queued when the service refuses the socket. A review
+  found that a socket of TCP or UDP has those types too, so `sendfd`
+  sent its byte with no descriptor and `recvfd` took data: the domain
+  is asked first (`SO_DOMAIN`) and any but the Unix domain is -95
+  (the same test with a socket of UDP, status 63 before).
 - [x] The sockets of the Unix domain and the passing of a descriptor
   for tasks (2026-11-29; what the services of that day left for
   `lib/async`, where a program of tasks called them and watched the

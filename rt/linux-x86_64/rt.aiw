@@ -2642,9 +2642,20 @@ fn rt_fdmsg rt_m rt_v rt_c rt_b
 	store rt_m+48 0
 end
 
-# The type of a socket for descriptor passing, or an error.
+# The type of a socket for descriptor passing, or an error: -95 for
+# one that is not of the Unix domain (SO_DOMAIN, 39, says 1), since a
+# socket of TCP or UDP has the same types and passes no descriptor
 fn rt_fdtype rt_fd
 	local rt_v 16
+	store rt_v+8 4
+	sys rt_getsockopt rt_fd 1 39 rt_v rt_v+8 as rt_r
+	ifslt rt_r 0
+		ret rt_r
+	end
+	load4 rt_v as rt_type
+	if rt_type!=1
+		ret -95
+	end
 	store rt_v+8 4
 	sys rt_getsockopt rt_fd 1 3 rt_v rt_v+8 as rt_r
 	ifslt rt_r 0
@@ -2662,8 +2673,8 @@ end
 # same open file, socket or pipe with recvfd; this one stays open. The
 # result is 0, or an error: -11 if the socket takes nothing now, -9 for
 # a descriptor that is none, -88 for one that is no socket, -32 if the
-# other end is closed, -95 for a socket type other than stream or
-# datagram
+# other end is closed, -95 for a socket of another domain or of a type
+# other than stream or datagram
 fn rt_sendfd rt_fd rt_d
 	local rt_m 56
 	local rt_v 16

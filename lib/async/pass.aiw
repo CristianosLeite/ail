@@ -6,7 +6,7 @@
 # uses it is an unknown service.
 #
 # The socket must be a Unix-domain stream or datagram socket. Other
-# socket types give -95.
+# socket types, and sockets of another domain, give -95.
 #
 # Every variable and parameter of this file has a name that starts with
 # "async", as its functions have.
