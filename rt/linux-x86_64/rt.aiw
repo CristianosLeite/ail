@@ -68,6 +68,8 @@ const rt_sigprocmask 14
 const rt_lstat 6
 const rt_dup2 33
 const rt_sendto 44
+const rt_sendmsg 46
+const rt_recvmsg 47
 const rt_getsockname 51
 const rt_setsockopt 54
 const rt_getsockopt 55
@@ -2568,6 +2570,77 @@ fn rt_connectu rt_p rt_n
 		ret rt_r
 	end
 	ret rt_fd
+end
+
+# A message of one byte with room for one descriptor beside it, for
+# sendmsg and recvmsg: the message at rt_m, 56 bytes, its one piece at
+# rt_v, 16 bytes, of the byte at rt_b, and what goes beside it at rt_c,
+# 24 bytes, which are zero
+fn rt_fdmsg rt_m rt_v rt_c rt_b
+	store rt_b 0
+	store rt_v rt_b
+	store rt_v+8 1
+	store rt_c 0
+	store rt_c+8 0
+	store rt_c+16 0
+	store rt_m 0
+	store rt_m+8 0
+	store rt_m+16 rt_v
+	store rt_m+24 1
+	store rt_m+32 rt_c
+	store rt_m+40 24
+	store rt_m+48 0
+end
+
+# Pass the descriptor rt_d to the process at the other end of the socket
+# of the Unix domain rt_fd, which gets a descriptor of its own for the
+# same open file, socket or pipe with recvfd; this one stays open. The
+# result is 0, or an error: -11 if the socket takes nothing now, -9 for
+# a descriptor that is none, -88 for one that is no socket, -32 if the
+# other end is closed
+fn rt_sendfd rt_fd rt_d
+	local rt_m 56
+	local rt_v 16
+	local rt_c 24
+	local rt_b 8
+	call rt_fdmsg rt_m rt_v rt_c rt_b
+	# its length, of the socket (1), descriptors (1), and the one
+	store rt_c 20
+	store4 rt_c+8 1
+	store4 rt_c+12 1
+	store4 rt_c+16 rt_d
+	sys rt_sendmsg rt_fd rt_m 0x4000 as rt_r
+	ifslt rt_r 0
+		ret rt_r
+	end
+	ret 0
+end
+
+# The descriptor that the other end of the socket of the Unix domain
+# rt_fd passed with sendfd, as a descriptor of this process that a
+# program it starts does not get, or an error: -11 if there is none
+# now, -32 if the other end is closed, -71 for bytes that came without
+# a descriptor, of which one is taken
+fn rt_recvfd rt_fd
+	local rt_m 56
+	local rt_v 16
+	local rt_c 24
+	local rt_b 8
+	call rt_fdmsg rt_m rt_v rt_c rt_b
+	sys rt_recvmsg rt_fd rt_m 0x40000000 as rt_r
+	ifslt rt_r 0
+		ret rt_r
+	end
+	ifz rt_r
+		ret -32
+	end
+	load rt_c as rt_n
+	load rt_c+8 as rt_k
+	if (rt_n!=20)|(rt_k!=0x100000001)
+		ret -71
+	end
+	load4 rt_c+16 as rt_r
+	ret rt_r
 end
 
 label rt_go

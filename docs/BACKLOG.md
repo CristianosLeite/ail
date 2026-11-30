@@ -1875,6 +1875,19 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   since 1803. `tests/rt_unix.aiw` passes on Linux and, compiled for
   Windows, on Windows 11 itself; it is named in `tests/win.skip`
   until it was run under Wine, which was not on the machine.
+- [x] A descriptor passed to another process, the services `sendfd`
+  and `recvfd` (user, 2026-11-29; the last of the services a proof
+  of concept of that day asked the kernel for by number, where a
+  balancer passed its connections to two processes): `rt sendfd
+  socket descriptor` sends a descriptor over a socket of the Unix
+  domain with one byte, and `rt recvfd socket` gives the process at
+  the other end a descriptor of its own for the same open file,
+  socket or pipe, -11 while there is none and -71 for bytes that
+  came without one. The services 69 and 70, `sendmsg` and `recvmsg`
+  with `SCM_RIGHTS` on Linux; the runtime of Windows does not have
+  them, and a program for it that names one is an `unknown service`
+  ([runtime.md](runtime.md)). `tests/rt_sendfd.aiw` passes a file
+  that was written and reads it through the descriptor received.
 
 ## Messages of the compiler
 

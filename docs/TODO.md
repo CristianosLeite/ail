@@ -117,19 +117,16 @@ published; the seed 7, which had the runtime in C, is not.
   through the variables of its function; a division by a constant is a
   division where C multiplies (`allocs` lost 13% to that before its
   sizes were a mask).
-- [ ] Services the proof of concept of 2026-11-29 asked the kernel
-  for by number, which a program for Windows cannot: a descriptor
-  passed to another process (`sendmsg` and `recvmsg` with
-  `SCM_RIGHTS`). The option of a socket is the service `sockopt`
-  and the sockets of the Unix domain are `listenu` and `connectu`
-  ([BACKLOG.md](BACKLOG.md)); the test of those, `rt_unix`, is to
-  be run under Wine and then taken out of `tests/win.skip` or left
-  there with what Wine lacks, and `lib/async/io.aiw` has no function
-  that listens or connects by a path. Two things it asked for the same way
-  were there already and are no part of this: a file mapped into
-  memory is the services `seek`, `map` and `unmap` on both platforms
-  ([runtime.md](runtime.md)), and `listen` sets `SO_REUSEADDR` on
-  Linux before it binds.
+- [ ] What the services of 2026-11-29 left (`sockopt`, `listenu`,
+  `connectu`, `sendfd`, `recvfd`, [BACKLOG.md](BACKLOG.md)): the test
+  of the sockets of the Unix domain, `rt_unix`, passed on Windows 11
+  and is to be run under Wine, then taken out of `tests/win.skip` or
+  left there with what Wine lacks; a descriptor passed to another
+  process is of Linux alone, and what Windows has for it
+  (`WSADuplicateSocket`, `DuplicateHandle`) wants the number of the
+  other process; `lib/async/io.aiw` has no function that listens or
+  connects by a path or passes a descriptor, so a program of tasks
+  calls the services and watches the sockets itself.
 
 ## Statements on several integers
 

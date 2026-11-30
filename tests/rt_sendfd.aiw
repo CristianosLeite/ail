@@ -1,0 +1,80 @@
+# a descriptor passed over a socket of the Unix domain: a file that was
+# written is sent from one end, and what is received at the other is
+# another descriptor of the same open file, which reads what was
+# written. Nothing to receive, bytes that came without a descriptor, an
+# end that was closed, a descriptor that is none and one that is no
+# socket are errors.
+buf p 4096
+buf b 8
+data path "build/tests/rt_sendfd.s"
+len path as n
+rt unlink path n
+rt listenu path n 16 as l
+rt connectu path n as c
+i=0
+label again
+rt accept l as s
+if s==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp again
+	end
+end
+rt temp as f
+rt fdpath f p 4096 as pn
+rt write f "data" as w
+rt recvfd s as early
+rt sendfd c f as sent
+i=0
+label there
+rt recvfd s as g
+if g==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp there
+	end
+end
+x=((s>2)&(s<4096))+(((f>2)&(f<4096))&(w==4)&(early==-11)&(sent==0))*2
+x+=(((g>2)&(g<4096))&(g!=f))*4
+# the place in the file is that of the one open file
+rt close f as c1
+rt seek g 0 0 as at
+rt read g b 8 as r
+load4 b as v
+x+=((c1==0)&(at==0)&(r==4)&(v==0x61746164))*8
+# bytes without a descriptor
+rt send c "x" as one
+i=0
+label plain
+rt recvfd s as none
+if none==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp plain
+	end
+end
+x+=((one==1)&(none==-71))*16
+rt sendfd c 4000 as bad
+rt sendfd g g as nosock
+x+=((bad==-9)&(nosock==-88))*32
+rt close c as c2
+i=0
+label ended
+rt recvfd s as gone
+if gone==-11
+	rt sleep 1000000
+	i+=1
+	if i<3000
+		jmp ended
+	end
+end
+x+=((c2==0)&(gone==-32))*64
+rt close g as c3
+rt close s as c4
+rt close l as c5
+rt unlink path n as u1
+rt unlink p pn as u2
+rt exit x+((c3==0)&(c4==0)&(c5==0)&(u1==0)&(u2==0))*128
