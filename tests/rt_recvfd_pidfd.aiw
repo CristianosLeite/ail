@@ -1,6 +1,7 @@
 # a socket that asks the kernel for a descriptor of the process that
-# sent (SO_PASSPIDFD, Linux 6.5; a kernel without it gives none and the
-# same holds) gets one beside every message. recvfd closes it: a
+# sent (SO_PASSPIDFD, Linux 6.5; a kernel without it says so, -92,
+# gives none and the same holds, and any other answer fails the test)
+# gets one beside every message. recvfd closes it: a
 # message without a descriptor is refused and one of sendfd is taken,
 # as is refused one with two, and after each the two lowest free
 # descriptors are those they were before
@@ -46,7 +47,7 @@ if s==-11
 	end
 end
 store one 1
-sys setsockopt s 1 76 one 4
+sys setsockopt s 1 76 one 4 as so
 call free as f0
 low=f0>>16
 store v b
@@ -80,4 +81,4 @@ rt close s as c1
 rt close c as c2
 rt close l as c3
 rt unlink path n as u
-rt exit x+((c1==0)&(c2==0)&(c3==0)&(u==0))*8
+rt exit x+(((so==0)|(so==-92))&(c1==0)&(c2==0)&(c3==0)&(u==0))*8
