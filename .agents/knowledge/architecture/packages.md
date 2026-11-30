@@ -162,7 +162,17 @@ The rest is the open section of `docs/TODO.md`.
   elements a round where the processor has AVX2: a third number,
   what was written before compiles and runs as it did, though a
   program with `ssd2` has the state of the runtime in memory and
-  some 250 bytes more, once.
+  some 250 bytes more, once. It is released since 2026-11-30 (the
+  agent merged the pull request and published the release at that
+  word, after four reviews of it): the check of the pull request
+  had passed at `19495e8`, the tag `v0.2.7` names the merge
+  `b5d5df9`, and the release has the two archives that `make dist`
+  made in a clone at that commit, each with its `.sha256`. The four
+  files were taken from the release again and the sums held. The
+  archive for Linux, unpacked, said its version and built a new
+  package with `box2` and `ssd2` for Linux and for Windows, which
+  ran, the second under Wine 10.0; the archive for Windows was not
+  unpacked and run.
 - A manifest is changed as text (`mfdrop` and lines added), not written
   again from what was read, so the comments of its author stay.
 
