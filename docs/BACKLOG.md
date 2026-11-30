@@ -2093,3 +2093,151 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `tests/int_ssd2` compares it with the loop for every count up to 40
   at 18 addresses and with what Python computed for runs of 70,000;
   its case of `tests/insn.cases` has the bytes of GNU `as`.
+- [x] The least squared distance from a point to a box, of integers
+  of 16 bits (user, 2026-11-30: the two statements of `TODO.md`
+  written): `box2 q l h n as x`, one number for a point and the two
+  corners of a box, the sum of the squares of what each element lacks
+  to be between the two of its place. A row of `optab` with four
+  operands, the code of `ssd2` with a third run: the point is brought
+  between the corners by `pmaxsw` and `pminsw`, and its difference to
+  that, without its sign, is squared and added as there; what is left
+  one at a time, with two `cmov`. An element is compared with the
+  larger of itself and the lower corner, then the smaller of that and
+  the upper one, so two runs that are no box have a result too, the
+  one of the loop in `language.md`. Measured before it was written
+  and after (Core i7-12700H, Linux 7.0, one processor by `taskset`,
+  three runs each, values at random so that a third fall on each side
+  of a box): 60 million boxes of 16 took 5.16 to 5.28 seconds in a
+  loop of AIL with two `if` and take 0.24 with the statement, 12
+  million of 100 took 6.15 to 6.18 and take 0.27, 1.5 million of 1024
+  took 7.47 to 7.53 and take 0.27 to 0.28. A C program (gcc 15.2,
+  `-O2`) took 0.60 to 0.61, 0.67 to 0.68 and 0.75 for a loop that gcc
+  made no vectors of, with `cmov`, and 0.22, 0.25 and 0.28 for the
+  same instructions written with intrinsics; one run of the nine of
+  the first was 1.50 and is left out. The loop of AIL is that slow
+  for its jumps, which random values make the processor guess wrong;
+  the proof of concept, whose values were not random, had 29
+  nanoseconds a box of 16 where this had 86. ail-bench was not run.
+  `tests/int_box2` compares it with the loop for every count up to 40
+  at 18 addresses, for a box, for one with its corners in each
+  other's place and for two runs that are none, and with what Python
+  computed for runs of 70,000; its case of `tests/insn.cases` has the
+  bytes of GNU `as`.
+- [x] `ssd2` and `box2` with AVX2, sixteen elements a round, where
+  the processor has it (user, 2026-11-30: the two statements of
+  `TODO.md` written; the todo named `ssd2`, and `box2` has the same
+  loop). How a program says that it may use more than SSE2 was not
+  decided, and the agent chose that it says nothing: a statement has
+  a wide form, a row of the table `wtab`, which the compiler writes
+  before the code of its row, and code before both that reads a byte
+  of the runtime, `rt_wide`, and while the byte is 0 asks the
+  processor (`cpuid` for the leaves 0, 1 and 7, `xgetbv` for what the
+  system keeps of a thread) and writes 1 or 2. The wide form takes
+  whole rounds and leaves the rest to the row, its sum in `r8`, so
+  the row is what it was and a program is one file for every x86-64.
+  Rejected: a word in the source or an argument of the compiler,
+  which make a program that ends on an older processor; asking the
+  processor in every statement, which costs more than a run of 16;
+  and asking when the process starts, which every program would pay
+  for. The second flag byte of a row had no bit left, so 2 in it
+  says this of a row that is no call (`compiler.md`, Wide forms).
+  Timed against a C program first, as the todo asked (Core
+  i7-12700H, Linux 7.0, gcc 15.2 `-O2`, one processor by `taskset`,
+  three runs each; 60 million runs of 16, 12 million of 100, 1.5
+  million of 1024): for the sum of squared differences a loop that
+  gcc made no vectors of took 0.32, 0.42 and 0.48 seconds, the
+  instructions of `ssd2` as intrinsics 0.18, 0.19 and 0.23, and the
+  same in 256 bits 0.14, 0.11 and 0.12; for the box 0.60 to 0.61,
+  0.67 to 0.68 and 0.75, then 0.22, 0.25 and 0.28, then 0.17, 0.16
+  and 0.14. Two other ways to make the squares 64 bits, a shift with
+  a blend and sums of bytes by `vpsadbw`, were no faster at 16. A
+  loop with `vpmaddwd`, which is not right for every two values,
+  took 0.10, 0.06 and 0.04 (one run each). In AIL, the same counts:
+  `ssd2` takes 0.18, 0.16 and 0.12 to 0.13 seconds and took 0.22,
+  0.23 and 0.23 with the byte set to 1, which keeps it from the wide
+  form; `box2` takes 0.20 to 0.21, 0.19 and 0.15 and took 0.25, 0.27
+  and 0.28. 60 million runs of 8, which have no wide round, take
+  0.15 for `ssd2` and 0.16 to 0.17 for `box2` either way. Checked:
+  `tests/int_wide` compares both statements with a loop for every
+  count up to 70 at 18 addresses as the processor says, with the
+  byte set to 1 and with it 0 again; it and `tests/int_ssd2` and
+  `tests/int_box2` gave the same under `qemu-x86_64` 10.2 as a
+  Nehalem, which has no AVX2 and wrote 1, and as a Haswell, which
+  wrote 2, and under Wine; the two cases of `tests/insn.cases` have
+  the whole code as GNU `as` writes it; `tests/tables.sh` refuses a
+  flag without a row of `wtab` and a row without a flag, and
+  `tests/rt.sh` requires the state in a program with `ssd2`. Not
+  checked: a processor that has AVX2 under a system that does not
+  keep its registers, the one answer of `xgetbv` that no machine
+  here gives; Windows itself; and ail-bench was not run.
+- [x] The review of the pull request 50 at `36066fd` (user,
+  2026-11-30, a file `REVIEW.md` that is no part of the repository),
+  three findings. The wide form stood whole at every statement, 249
+  bytes more for an `ssd2` and 257 for a `box2`, so that sources the
+  compiler took before, 420,000 lines of `ssd2 0 0 0 as x` and
+  300,000 of `box2 0 0 0 0 as x`, ended with `program too big`, and
+  the 16 bytes of output for one of source of `compiler.md` held no
+  more: a program now has each wide form once, behind the code that
+  asks the processor and before a `ret`, and a statement has 24
+  bytes for it, a test of the byte and a call (`wide`, `wfin`,
+  `wlast`). The two sources compile, to 92,010,316 and 78,630,324
+  bytes, and `tests/int_box2_fills_source` and
+  `tests/int_ssd2_fills_source` are 8 MiB of the lines with the most
+  code for their bytes, 15.1 and 14.2 for one. The call costs a run
+  that has no wide round: 60 million runs of 8 take 0.16 seconds for
+  `ssd2` and 0.18 for `box2`, where 0.14 and 0.16 to 0.17 with the
+  byte set to 1; with it the figures above are 0.18 to 0.19, 0.17
+  and 0.13 for `ssd2` and 0.21, 0.19 and 0.14 to 0.15 for `box2`
+  (the same machine and runs). Second, no test showed which form
+  ran, both giving one number: `tests/rt.sh` (`rt_wide_form_runs`)
+  makes the first instruction of a wide form in an executable one
+  that no processor has, and the program must end by it where
+  `/proc/cpuinfo` names AVX2 and the run has 16 elements, and
+  nowhere for a run of 15 or with the byte set to 1; with the jump
+  over the call made unconditional in the compiler the check fails,
+  and such an executable ran to its end under `qemu-x86_64` as a
+  Nehalem and ended by the instruction as a Haswell. Third, the
+  grammar of ail-extensions for VS Code had neither `ssd2` nor
+  `box2`: a pull request there.
+- [x] The second review of the pull request 50, at `b9ae2ea` (user,
+  2026-11-30, `REVIEW.md` again), three findings of its lowest rank,
+  a commit each. `rt_wide_form_runs` took what the processor has
+  from `/proc/cpuinfo`, which is of the machine and not of an
+  emulator a program runs under: it now writes an executable of its
+  own, a header of ELF and the instructions that ask, and runs it as
+  it runs the programs (`WIDE_RUN` names an emulator for both); it
+  passes on the machine and under `qemu-x86_64` as a Nehalem, a
+  Haswell and a Haswell without `xsave`. The function of
+  `tests/int_wide` was said to be compiled where it is called, which
+  no function with such a statement is, its row being more than the
+  160 bytes of such a body: the comments say what it checks, the
+  call of a wide form in both passes of a function. And the line
+  with the most code for its bytes is `box2 c c c c as x` with a
+  `const` of 64 bits, 286 for 18 where the document and the test had
+  one of 272: `tests/int_box2_fills_source` is 8 MiB of it, an
+  executable of 133,314,939 bytes, and `compiler.md` counts it.
+- [x] The third review of the pull request 50, at `4cb8d6d` (user,
+  2026-11-30, `REVIEW.md` again), one finding of its lowest rank:
+  `compiler.md` and `language.md` said that the output cannot fill
+  below the limit of the source, which was so of lines read once
+  and never of a call compiled in place, before the wide forms too.
+  The two documents say that the 128 MiB of output are a limit of
+  their own, and `tests/inline_fills_output` is the source of the
+  review, 990,000 calls of a function of 21 system calls, which
+  gets `program too big`.
+- [x] The fourth review of the pull request 50, at `bed794f` (user,
+  2026-11-30, `REVIEW.md` again), one finding of its lowest rank:
+  `language.md` said that `program too big` is for code of more than
+  128 MiB, and the compiler says it 4096 bytes before, as
+  `compiler.md` has it: 900,560 calls of the source of the third
+  review, 134,213,674 bytes, get the message. The row of the message
+  says what fits, 134,213,632 bytes before a statement.
+- [x] The version 0.2.7 of AIL (user, 2026-11-30: the pull request
+  50 merged and the release v0.2.7 published), the first with the
+  statement `box2` and with the wide forms of `ssd2` and `box2`:
+  `Ailfile` says it, and the tag `v0.2.7` is to name the merge of
+  it, so that a package asks for them with `ail 0.2.7`. A third
+  number: what was written before compiles and runs as it did. A
+  program with `ssd2` is larger by its wide form, once, and by the
+  call of it at each statement, and has the state of the runtime in
+  memory. The release has two archives, each with its `.sha256`.

@@ -45,7 +45,57 @@ printf 'buf b 16\nrt write 1 b 16\n' | "$ailc" > "$tmp/buf" 2> /dev/null
 [ "$(mem "$tmp/buf")" -eq 16 ] || r=1
 printf 'buf b 16\nalloc 8 as p\n' | "$ailc" > "$tmp/alloc" 2> /dev/null
 [ "$(mem "$tmp/alloc")" -gt 16 ] || r=1
+# a statement with a wide form keeps what the processor has there
+printf 'buf b 16\nssd2 b b 8 as x\n' | "$ailc" > "$tmp/wide" 2> /dev/null
+[ "$(mem "$tmp/wide")" -gt 16 ] || r=1
 say rt_in_executable $r
+
+# Which form of a statement ran, no result says: both give the same
+# number. So the first instruction of the wide form of ssd2 and of box2,
+# vpxor xmm0, xmm0, xmm0, is made one that no processor has (ud2) in an
+# executable, once: a program has each wide form once. Where the
+# processor has AVX2 the program must then end by that instruction for
+# a run of 16 elements, and nowhere for a run of 15, which has no wide
+# round, or with the byte rt_wide set to 1, which keeps a statement to
+# its narrow form; where it has none, nowhere at all.
+# What the processor has is asked by an executable that the compiler
+# did not write, in the place the programs run in, since the file
+# /proc/cpuinfo is of the machine and a program under an emulator sees
+# another processor: WIDE_RUN names a command that runs both, such as
+# "qemu-x86_64 -cpu Nehalem". The executable is a header of ELF and
+# these instructions as GNU as writes them, and ends with the status 2
+# for AVX2 that the system keeps the registers of, else 1:
+#   mov edi, 1 ; xor eax, eax ; cpuid ; cmp eax, 7 ; jb 1f ; mov eax, 1
+#   cpuid ; and ecx, 0x18000000 ; cmp ecx, 0x18000000 ; jne 1f
+#   xor ecx, ecx ; xgetbv ; and eax, 6 ; cmp eax, 6 ; jne 1f
+#   mov eax, 7 ; xor ecx, ecx ; cpuid ; shr ebx, 5 ; and ebx, 1
+#   lea edi, [rbx + 1] ; 1: mov eax, 60 ; syscall
+r=0
+wide_at() { LC_ALL=C grep -obUaP "$2\x72.\xc5\xf9\xef\xc0\xc5\xd1\xef\xed" "$1" | cut -d: -f1; }
+wide_run() {    # <statement> <bytes of its sub, as grep reads them> <first line> <count>
+    printf 'buf a 64\n%s\n%s %s as x\n%s %s as x\n' "$3" "$1" "$4" "$1" "$4" | "$ailc" > "$tmp/w" 2> /dev/null || return 99
+    at=$(wide_at "$tmp/w" "$2")
+    [ "$(printf '%s\n' "$at" | grep -c .)" -eq 1 ] || return 98
+    printf '\017\013' | dd of="$tmp/w" bs=1 seek=$((at + 6)) conv=notrunc 2> /dev/null || return 97
+    chmod +x "$tmp/w"
+    # the shell that waits for it says how it ended, and nobody wants its
+    # memory in a file
+    ( ulimit -c 0; ${WIDE_RUN:-} "$tmp/w"; exit $? ) 2> /dev/null
+}
+printf '\177\105\114\106\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000\001\000\000\000\170\000\100\000\000\000\000\000\100\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\100\000\070\000\001\000\100\000\000\000\000\000\001\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\100\000\000\000\000\000\000\000\100\000\000\000\000\000\301\000\000\000\000\000\000\000\301\000\000\000\000\000\000\000\000\020\000\000\000\000\000\000\277\001\000\000\000\061\300\017\242\203\370\007\162\064\270\001\000\000\000\017\242\201\341\000\000\000\030\201\371\000\000\000\030\165\037\061\311\017\001\320\203\340\006\203\370\006\165\022\270\007\000\000\000\061\311\017\242\301\353\005\203\343\001\215\173\001\270\074\000\000\000\017\005' > "$tmp/asks"
+chmod +x "$tmp/asks"
+${WIDE_RUN:-} "$tmp/asks" 2> /dev/null
+case $? in
+2) ill=132;;
+1) ill=0;;
+*) ill=0; r=1;;
+esac
+for w in 'ssd2 a a|\x48\x83\xee\x10' 'box2 a a a|\x48\x83\xea\x10'; do
+    wide_run "${w%%|*}" "${w##*|}" 'x=0' 16; [ $? -eq $ill ] || r=1
+    wide_run "${w%%|*}" "${w##*|}" 'x=0' 15; [ $? -eq 0 ] || r=1
+    wide_run "${w%%|*}" "${w##*|}" 'storeb rt_wide 1' 16; [ $? -eq 0 ] || r=1
+done
+say rt_wide_form_runs $r
 
 # a program runs with no descriptor open, and says so by its status
 printf 'rt write 1 "x" as n\nrt exit 0-n\n' | "$ailc" > "$tmp/closed" 2> /dev/null

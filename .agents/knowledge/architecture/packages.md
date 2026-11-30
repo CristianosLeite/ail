@@ -156,6 +156,13 @@ The rest is the open section of `docs/TODO.md`.
   for Windows was not unpacked and run. `sendfd` and `recvfd` of
   this version take a stream or datagram socket of the Unix domain
   alone, -95 for any other, which the reviews came to.
+  **0.2.7** (user, 2026-11-30: "Pode mesclar e publicar a v0.2.7 do
+  ail", of the pull request 50) is the first with the statement
+  `box2` and with the wide forms of `ssd2` and `box2`, sixteen
+  elements a round where the processor has AVX2: a third number,
+  what was written before compiles and runs as it did, though a
+  program with `ssd2` has the state of the runtime in memory and
+  some 250 bytes more, once.
 - A manifest is changed as text (`mfdrop` and lines added), not written
   again from what was read, so the comments of its author stay.
 

@@ -1,0 +1,153 @@
+# ssd2 and box2 have a wide form, sixteen elements a round, which runs
+# where the processor has AVX2: the code of a statement reads a byte of
+# the runtime, rt_wide, which is 0 until the processor was asked, then
+# 1, or 2 if it has it. Both forms give what a loop gives, for every
+# count up to 70 at addresses that are no multiple of 2: as the
+# processor says, with the byte set to 1, which keeps a statement from
+# its wide form, and with it 0 again, which has the processor asked
+# again. A long run gives the same number either way, and so does a
+# statement in a function of its own that is called twice.
+use "lib/std/io.aiw"
+buf a 140016
+buf b 140016
+buf l 140016
+buf h 140016
+fn sssd p q n
+	s=0
+	while n
+		load2 p as x
+		load2 q as y
+		d=(x^32768)-(y^32768)
+		s+=d*d
+		p+=2
+		q+=2
+		n-=1
+	end
+	ret s
+end
+fn sbox q l h n
+	s=0
+	while n
+		load2 q as x
+		load2 l as c
+		load2 h as y
+		x^=32768
+		c^=32768
+		y^=32768
+		if c<x
+			c=x
+		end
+		if c>y
+			c=y
+		end
+		d=x-c
+		s+=d*d
+		q+=2
+		l+=2
+		h+=2
+		n-=1
+	end
+	ret s
+end
+# A statement in a function of one line: the call of its wide form is
+# written in both passes of the function and is one at the end. No
+# function with such a statement is compiled where it is called, the
+# code of the row alone being more than a body may have for that.
+fn near p q n
+	ssd2 p q n as x
+	ret x
+end
+fn pass
+	bad=0
+	n=0
+	while n<=70
+		o=0
+		while o<18
+			ssd2 a+o b+o*3 n as x
+			call sssd a+o b+o*3 n as y
+			bad+=x!=y
+			box2 a+o l+o*3 h+o*5 n as x
+			call sbox a+o l+o*3 h+o*5 n as y
+			bad+=x!=y
+			box2 b+o h+o*5 l+o*3 n as x
+			call sbox b+o h+o*5 l+o*3 n as y
+			bad+=x!=y
+			o+=1
+		end
+		n+=1
+	end
+	ret bad
+end
+fn line n
+	call putn n
+	call print "\n"
+end
+i=0
+t=1
+while i<140016
+	t=t*6364136223846793005+1442695040888963407
+	store2 a+i t>>40
+	t=t*6364136223846793005+1442695040888963407
+	store2 b+i t>>33
+	t=t*6364136223846793005+1442695040888963407
+	x=t>>40&65535
+	t=t*6364136223846793005+1442695040888963407
+	y=t>>33&65535
+	if (x^32768)>(y^32768)
+		c=x
+		x=y
+		y=c
+	end
+	store2 l+i x
+	store2 h+i y
+	i+=2
+end
+# nobody asked yet
+loadb rt_wide as c
+call line c
+call pass as r
+call putn r
+call print " "
+loadb rt_wide as w
+call line (w==1)|(w==2)
+ssd2 a b 70003 as x
+box2 a l h 70003 as y
+storeb rt_wide 1
+call pass as r
+call putn r
+call print " "
+loadb rt_wide as c
+call line c
+ssd2 a b 70003 as p
+box2 a l h 70003 as q
+call putn x
+call print " "
+call putn y
+call print " "
+call line (x==p)&(y==q)
+storeb rt_wide 0
+call pass as r
+call putn r
+call print " "
+loadb rt_wide as c
+call line c==w
+# the largest difference, in every element of a wide round
+i=0
+while i<140016
+	store2 a+i 32768
+	store2 b+i 32767
+	i+=2
+end
+ssd2 a b 70003 as x
+box2 a b b 70003 as y
+storeb rt_wide 1
+ssd2 a b 70003 as p
+box2 b a a 70003 as q
+call putn x
+call print " "
+call line (x==y)&(x==p)&(x==q)
+storeb rt_wide 0
+call near a+2 b+6 40 as x
+call near b+2 a+6 37 as y
+call sssd a b 77 as p
+call line x+y==p
