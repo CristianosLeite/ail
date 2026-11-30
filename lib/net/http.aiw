@@ -847,6 +847,12 @@ async fn httpcall httpq httpb
 	httpn+=httpl
 	call byneed httpw httpn+256 as httpok
 	ifz httpok
+		# no request is sent; the connection an earlier one left is
+		# closed as after any other error, and the next request makes one
+		if httpo>1
+			store httpq+120 1
+			call asyncclose httpo-2
+		end
 		ret 0-12
 	end
 	load httpq+16 as httpp

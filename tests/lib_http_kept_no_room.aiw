@@ -1,0 +1,79 @@
+# a request that there is no memory for, with a connection that is
+# kept: the request says a body of 2^62 bytes, httpcall returns -12 and
+# has closed the connection the request before left, which the server
+# sees end, and holds none; the next request makes a connection and is
+# answered
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+use "lib/net/http.aiw"
+buf q 128
+buf b 24
+var ended
+async fn conn c
+	local rb 2048
+	label next
+	await asyncread c rb 2048 as n
+	ifsgt n 0
+		await asyncwriteall c "HTTP/1.1 200 OK\x0d\nContent-Length: 2\x0d\n\x0d\nok" as x
+		jmp next
+	end
+	ended+=1
+	call asyncclose c
+	ret 0
+end
+async fn serve l
+	label again
+	await asyncaccept l as c
+	ifslt c 0
+		ret 0
+	end
+	call conn c as h
+	call asyncdetach h
+	jmp again
+end
+call asynclisten 0x7f000001 0 as l
+call asyncport l as port
+call serve l as sv
+store q 0x7f000001
+store q+8 port
+store q+120 1
+call httpcall q b as h
+await h as s1
+load q+120 as k1
+store q+56 0x4000000000000000
+call httpcall q b as h
+await h as s2
+load q+120 as k2
+i=0
+while (ended==0)&(i<200)
+	await asyncsleep 10
+	i+=1
+end
+e=ended
+store q+56 0
+call httpcall q b as h
+await h as s3
+load q+120 as k3
+call httpend q
+call asyncclose l
+await sv as x
+call asyncrun as left
+call putn s1
+call print " kept "
+call putn k1>1
+call print ", -"
+call putn 0-s2
+call print " cell "
+call putn k2
+call print " ended "
+call putn e
+call print ", "
+call putn s3
+call print " kept "
+call putn k3>1
+call print ", tasks that are not done: "
+call putn left
+call print "\n"

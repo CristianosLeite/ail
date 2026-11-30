@@ -987,7 +987,16 @@ program that first needs them).
   `tests/lib_http_kept`, against a server that answers with the
   number of the connection and of the request on it; it gave the
   same output 100 times on Linux and, compiled for Windows, 10 times
-  on Windows 11. Nothing was measured.
+  on Windows 11. Nothing was measured. A review of 2026-11-30 found
+  three faults in the two items, each mended with its test: the
+  sixth value of `httpbody` (above); `close` and `keep-alive` were
+  looked for in the first line `Connection` alone, where a list may
+  stand in several, so the server kept a connection it was asked to
+  close and the client one that was to be closed (`httphas`, which
+  both now ask; a case more in `tests/lib_http_kept` and two in
+  `tests/lib_httpd_kept`); and `httpcall` returned -12 for a request
+  it had no memory for with the kept connection still in the cell,
+  where every error is to close it (`tests/lib_http_kept_no_room`).
 - [x] A wait of the poller with a limit (2026-11-30, noted on
   2026-11-29 with a proof of concept whose loop of `epoll_pwait2`
   gained 0.085 ms at the 99th percentile for 1.8 percent of a
