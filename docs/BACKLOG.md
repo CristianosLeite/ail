@@ -2232,3 +2232,12 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   `compiler.md` has it: 900,560 calls of the source of the third
   review, 134,213,674 bytes, get the message. The row of the message
   says what fits, 134,213,632 bytes before a statement.
+- [x] The version 0.2.7 of AIL (user, 2026-11-30: the pull request
+  50 merged and the release v0.2.7 published), the first with the
+  statement `box2` and with the wide forms of `ssd2` and `box2`:
+  `Ailfile` says it, and the tag `v0.2.7` is to name the merge of
+  it, so that a package asks for them with `ail 0.2.7`. A third
+  number: what was written before compiles and runs as it did. A
+  program with `ssd2` is larger by its wide form, once, and by the
+  call of it at each statement, and has the state of the runtime in
+  memory. The release has two archives, each with its `.sha256`.
