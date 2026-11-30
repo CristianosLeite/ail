@@ -41,4 +41,4 @@ rt close w
 rt reap c 5000 as k
 rt read r one 8 as g
 rt write 1 "alone\n"
-rt exit (s==0)+(q==0)*2+(c>0)*4+(k==127)*8+(g==0)*16
+rt exit (s==0)+(q==0)*2+((c>0)&(c<-4096))*4+(k==127)*8+(g==0)*16

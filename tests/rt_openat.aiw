@@ -20,14 +20,14 @@ rt open dir n 0x10000 0 as d
 rt openat d "sub" 0x10040 493 as s
 rt openat d "sub" 0x10040 493 as s2
 rt close s2 as c
-x=(d>2)&(s>2)&(s2>2)&(c==0)
+x=((d>2)&(d<4096))&((s>2)&(s<4096))&((s2>2)&(s2<4096))&(c==0)
 rt openat s "f" 65 420 as f
 rt write f "hi\n" as w
 rt close f
 rt openat s "f" 0 0 as f
 rt read f b 512 as k
 load4 b as v
-x+=((f>2)&(w==3)&(k==3)&(v==0x0a6968))*2
+x+=(((f>2)&(f<4096))&(w==3)&(k==3)&(v==0x0a6968))*2
 rt openat s "f" 0x200000 0 as l
 rt fstat l st as r
 load st as kind
@@ -67,7 +67,7 @@ rt openat s "f" 0x200000 0 as l
 rt fstat l st
 load st+8 as size
 rt close l
-x+=((f>2)&(size==0))*64
+x+=(((f>2)&(f<4096))&(size==0))*64
 rt close s
 rt close d
 rt unlink "build/tests/rt_openat.d/sub/f" as u

@@ -14,4 +14,4 @@ if (x==127)&(y==69)|((x==77)&(y==90))
 	rt write 1 "executable\n"
 end
 rt self b 3 as s
-rt exit (n>3)+(k==1)*2+(f>2)*4+(r==2)*8+(s==-36)*16
+rt exit (n>3)+(k==1)*2+((f>2)&(f<4096))*4+(r==2)*8+(s==-36)*16

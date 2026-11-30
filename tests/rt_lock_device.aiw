@@ -26,4 +26,4 @@ rt close b as c
 rt unlink "build/tests/rt_lock_device.d/.ail-lock"
 rt rmdir dir m as r
 rt write 1 "no lock\n"
-rt exit (t==-22)+(l==-22)*2+((a>2)&(a==b))*4+(c==0)*8+(r==0)*16
+rt exit (t==-22)+(l==-22)*2+(((a>2)&(a<4096))&(a==b))*4+(c==0)*8+(r==0)*16

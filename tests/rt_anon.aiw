@@ -44,7 +44,7 @@ rt read in b 64 as k2
 load4 b as v2
 rt close in as c1
 rt close out as c2
-x=((in>2)&(out>2)&(in!=out))+((w==4)&(s==0)&(r==7))*2
+x=(((in>2)&(in<4096))&((out>2)&(out<4096))&(in!=out))+((w==4)&(s==0)&(r==7))*2
 x+=((f==0)&(kind==1)&(size==8))*4+((s2==0)&(k==8)&(v==0x0a6362610a636261))*8
 x+=((pw==1)&(k2==4)&(v2==0x0a635861))*16+((c1==0)&(c2==0))*32
 rt exit x

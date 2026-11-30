@@ -46,7 +46,7 @@ store lim 3
 sys setrlimit 7 lim as s
 rt kill c1 as k1
 rt reap c1 0 as r1
-x=(c1>0)&(c2>0)&(g==0)&(s==0)&(k1==0)&(r1==-9)
+x=((c1>0)&(c1<-4096))&((c2>0)&(c2<-4096))&(g==0)&(s==0)&(k1==0)&(r1==-9)
 store act 1
 sys rt_sigaction 17 act 0 8 as a1
 rt kill c2 as k2
@@ -68,5 +68,5 @@ while d==0
 	load done as d
 end
 load res as r5
-x+=((c3>0)&(t==0)&(k4==-24)&(s2==0)&(k5==0)&(r5==-9))*8
+x+=(((c3>0)&(c3<-4096))&(t==0)&(k4==-24)&(s2==0)&(k5==0)&(r5==-9))*8
 rt exit x

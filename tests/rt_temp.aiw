@@ -15,7 +15,7 @@ rt fdpath g q 4096 as qn
 rt fstat f st as r
 load st as kind
 load st+8 as size
-x=(f>2)&(g>2)&(f!=g)
+x=((f>2)&(f<4096))&((g>2)&(g<4096))&(f!=g)
 same=pn==qn
 i=0
 while (i<pn)&same

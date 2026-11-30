@@ -60,7 +60,7 @@ if n>1
 		end
 	end
 	call startself late -1 2 as c
-	rt exit (a==0)+(b==0)*2+(k==-38)*4+(c>0)*8
+	rt exit (a==0)+(b==0)*2+(k==-38)*4+((c>0)&(c<-4096))*8
 end
 sys 293 pp 0
 load4 pp as r

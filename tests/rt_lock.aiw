@@ -21,7 +21,7 @@ if n>1
 		rt write 1 "waited\n"
 	end
 	rt close l as c
-	rt exit (l>2)+(c==0)*2
+	rt exit ((l>2)&(l<4096))+(c==0)*2
 end
 len mark as m
 rt unlink mark m
@@ -50,4 +50,4 @@ rt unlink mark m
 rt unlink "build/tests/rt_lock.d/.ail-lock"
 rt unlink "build/tests/rt_lock.d/moved"
 rt rmdir dir n as d
-rt exit (l>2)+(u==0)*2+(s==3)*4+(none==-2)*8+(d==0)*16+(v>>63)*32
+rt exit ((l>2)&(l<4096))+(u==0)*2+(s==3)*4+(none==-2)*8+(d==0)*16+(v>>63)*32

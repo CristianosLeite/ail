@@ -1801,3 +1801,15 @@ From [RUNTIME.md](RUNTIME.md); what was decided with it is in
   did throughout. They are rows of `sysnames`, 48 names now, in the
   list of `tests/tables.sh` and in the table of `docs/language.md`;
   `tests/sys_named_epoll.aiw` waits for a pipe with three of them.
+- [x] The tests that took an error for a descriptor (a review of
+  `99c2a6a`, user, 2026-11-28; done 2026-11-29): `(fd>2)` is true of
+  an error, since a comparison knows no sign, and it was the only
+  word on an open, a lock or a temporary file in 21 lines of 14
+  tests (`rt_anon`, `rt_become`, `rt_chmod`, `rt_fdpath`, `rt_lock`,
+  `rt_lock_device`, `rt_lockfd`, `rt_open_look`, `rt_openat`,
+  `rt_openat_kept`, `rt_openat_look`, `rt_self`, `rt_sync_dir`,
+  `rt_temp`). Each asks `(fd>2)&(fd<4096)` now, as
+  `tests/win/private.aiw` does. The number of a child, of which
+  `rt_kill_nofd`, `rt_group_alone` and `rt_group_old` asked `(c>0)`
+  alone, is asked to be below -4096 too, where the errors begin. No
+  expected result changed.

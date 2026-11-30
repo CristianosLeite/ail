@@ -52,6 +52,6 @@ rt close d
 rt lockfd 200 as e2
 rt unlink "build/tests/rt_lockfd.d/f" as r1
 rt rmdir dir n as r2
-x=((f>2)&(l==0))+(s==5)*2+((mine==-11)&(path==-11))*4+((u==0)&(free==0))*8
+x=(((f>2)&(f<4096))&(l==0))+(s==5)*2+((mine==-11)&(path==-11))*4+((u==0)&(free==0))*8
 x+=(s2==3)*16+((e1==-22)&(e2==-9)&(e3==-9))*32+((r1==0)&(r2==0))*64
 rt exit x
