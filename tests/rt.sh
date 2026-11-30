@@ -50,6 +50,35 @@ printf 'buf b 16\nssd2 b b 8 as x\n' | "$ailc" > "$tmp/wide" 2> /dev/null
 [ "$(mem "$tmp/wide")" -gt 16 ] || r=1
 say rt_in_executable $r
 
+# Which form of a statement ran, no result says: both give the same
+# number. So the first instruction of the wide form of ssd2 and of box2,
+# vpxor xmm0, xmm0, xmm0, is made one that no processor has (ud2) in an
+# executable, once: a program has each wide form once. Where the
+# processor has AVX2 the program must then end by that instruction for
+# a run of 16 elements, and nowhere for a run of 15, which has no wide
+# round, or with the byte rt_wide set to 1, which keeps a statement to
+# its narrow form; where it has none, nowhere at all.
+r=0
+wide_at() { LC_ALL=C grep -obUaP "$2\x72.\xc5\xf9\xef\xc0\xc5\xd1\xef\xed" "$1" | cut -d: -f1; }
+wide_run() {    # <statement> <bytes of its sub, as grep reads them> <first line> <count>
+    printf 'buf a 64\n%s\n%s %s as x\n%s %s as x\n' "$3" "$1" "$4" "$1" "$4" | "$ailc" > "$tmp/w" 2> /dev/null || return 99
+    at=$(wide_at "$tmp/w" "$2")
+    [ "$(printf '%s\n' "$at" | grep -c .)" -eq 1 ] || return 98
+    printf '\017\013' | dd of="$tmp/w" bs=1 seek=$((at + 6)) conv=notrunc 2> /dev/null || return 97
+    chmod +x "$tmp/w"
+    # the shell that waits for it says how it ended, and nobody wants its
+    # memory in a file
+    ( ulimit -c 0; "$tmp/w"; exit $? ) 2> /dev/null
+}
+ill=0
+grep -qw avx2 /proc/cpuinfo 2> /dev/null && ill=132
+for w in 'ssd2 a a|\x48\x83\xee\x10' 'box2 a a a|\x48\x83\xea\x10'; do
+    wide_run "${w%%|*}" "${w##*|}" 'x=0' 16; [ $? -eq $ill ] || r=1
+    wide_run "${w%%|*}" "${w##*|}" 'x=0' 15; [ $? -eq 0 ] || r=1
+    wide_run "${w%%|*}" "${w##*|}" 'storeb rt_wide 1' 16; [ $? -eq 0 ] || r=1
+done
+say rt_wide_form_runs $r
+
 # a program runs with no descriptor open, and says so by its status
 printf 'rt write 1 "x" as n\nrt exit 0-n\n' | "$ailc" > "$tmp/closed" 2> /dev/null
 chmod +x "$tmp/closed"
